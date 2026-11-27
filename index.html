@@ -323,7 +323,7 @@ if(standalone){location.replace("app.html");return}
 var ua=navigator.userAgent,isAndroid=/Android/i.test(ua),isIOS=/iPhone|iPad|iPod/i.test(ua)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1),isWin=/Windows/i.test(ua);
 var $=function(s){return document.querySelector(s)};
 var dp=window.__dp,installed=false,S=null,DEMO=!!window.__DEMO;
-var ASSETS=[["app.html",760815],["manifest.webmanifest",722],["icons/icon-192.png",13681],["icons/icon-512.png",37488],["icons/apple-touch-icon.png",12373]];
+var ASSETS=[["app.html",764858],["manifest.webmanifest",722],["icons/icon-192.png",13681],["icons/icon-512.png",37488],["icons/apple-touch-icon.png",12373]];
 
 /* register the service worker straight away (needed for install) */
 if("serviceWorker" in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).catch(function(){});
@@ -412,7 +412,7 @@ function startProgress(){
   function dlDone(){if(S!==me)return;me.dl=1;me.target=me.prompted||me.acc?94:100}
   if(DEMO){me.prompted=1;me.acc=1;var d=0,iv=setInterval(function(){d+=1.6+Math.random()*2.4;me.target=Math.min(88,d);if(d>=88){clearInterval(iv);dlDone();setTimeout(function(){me.inst=1;me.target=100},1800)}},90);return me}
   if(!("caches" in window)||location.protocol==="file:"){dlDone();return me}
-  caches.open("osembo-v14").then(function(cache){
+  caches.open("osembo-v16").then(function(cache){
     var chain=Promise.resolve();
     ASSETS.forEach(function(a){chain=chain.then(function(){
       if(S!==me)return;
@@ -433,7 +433,10 @@ addEventListener("appinstalled",function(){
 });
 
 /* ---------- the one install action ---------- */
+var inApp=/FBAN|FBAV|FB_IAB|Instagram|WhatsApp|Line\/|MicroMessenger|Snapchat|TikTok|Twitter|; wv\)/i.test(ua);
+function chromeLink(){var u=location.href.split("#")[0];return "intent://"+u.replace(/^https?:\/\//,"")+"#Intent;scheme="+location.protocol.replace(":","")+";package=com.android.chrome;end"}
 function install(){
+  if(!installed&&inApp&&!isIOS){modal("Open in Chrome to install","<p>This page is open inside another app (like WhatsApp or Facebook), and those cannot install Osembo.</p><p style=\"margin-top:10px\"><a class=\"btn btn-gold\" href=\""+chromeLink()+"\">Open in Chrome</a></p><p style=\"margin-top:10px\">Or tap the menu <b>⋮</b> and choose <b>Open in browser</b> / <b>Open in Chrome</b>, then press Install again.</p>");return}
   if(installed){modal("Already installed","<p>Osembo is already on this device. Open it from your home screen or desktop.</p>");return}
   if(S&&!S.done){$("#prog").classList.add("on");return}
   var me=startProgress();                       /* the download starts immediately */
