@@ -966,7 +966,8 @@ const GRP={academics:["academics","marks","rank"],tt:["tt","rx"],adm:["adm","pla
 const TI={tt:"\uD83D\uDDD3\uFE0F",home:"🏠",classes:"🏫",academics:"🎓",marks:"📝",rank:"🏆",fees:"💰",coll:"💵",scl:"🏫",ann:"📢"},tab=(k,l)=>`<button class="${grpTop(ui.tab)===k?"on":""}" onclick="go('${k}')"><span class="ti">${TI[k]||""}</span><span>${l}</span></button>`;
 const HOUSE='<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M12 3 2 12h3v8h5v-5h4v5h5v-8h3z"/></svg>';
 function go(k){cm();if(k==="coll")ui.ocId=null;if(k==="scl")ui.scc=null;if(ui.tab!==k)ui.c2=null;ui.tab=k;ui.q="";ui.hq="";ui.cq="";ui.ctq="";if(k==="classes"&&seeAll())ui.cp=null;if(k==="class"&&seeAll()){ui.grade=null;ui.cls=null}R();window.scrollTo(0,0)}
-function sdMain(){const ad=adm(),vw=isVw();return `<div class="sd-main">`+si("home","Dashboard","🏠")+si("classes",ad||vw?"Classes":"My Class","🎓")+si("academics","Results","📊")+si("fees","Fees","👛")+(S.ctabs||[]).filter(ctVis).map(c=>`<button class="si ${ui.tab==="ct_"+c.id?"on":""}" onclick="go('ct_${c.id}')"><span>${esc(c.icon||"📌")}</span>${esc(c.name)}</button>`).join("")+(ad?`<button class="si" onclick="ctAddM()"><span>➕</span>Add Tab</button>`+si("adm","Settings","⚙️"):"")+`<button class="si" onclick="logout()"><span>↪</span>Logout</button></div>`}
+function edTools(){const ad=seeAll();return [["class","q1","🧾","Remedial"],["attendance","q2","✅","Register"],["tt","q3","🗓️","Timetable"],ad&&(adm()||isVw())?["teachers","q4","👩‍🏫","Teachers"]:["prof","q4","🪪","My Profile"],["ann","q5","📢","Announcements"],["leaders","q6","🎖️","Student Leaders"],["books","q1","📚","Books"],adm()?["sms","q2","✉️","Messages"]:0,isOwnerAdm()?["coll","q3","💵","Other Money"]:0].filter(Boolean)}
+function sdMain(){const ad=adm(),vw=isVw();return `<div class="sd-main">`+si("home","Dashboard","🏠")+si("classes",ad||vw?"Classes":"My Class","🎓")+si("academics","Results","📊")+si("fees","Fees","👛")+edTools().slice(3).map(x=>`<button class="si ed-ph ${ui.tab===x[0]?"on":""}" onclick="go('${x[0]}')"><span>${x[2]}</span>${x[3]}</button>`).join("")+(S.ctabs||[]).filter(ctVis).map(c=>`<button class="si ${ui.tab==="ct_"+c.id?"on":""}" onclick="go('ct_${c.id}')"><span>${esc(c.icon||"📌")}</span>${esc(c.name)}</button>`).join("")+(ad?`<button class="si" onclick="ctAddM()"><span>➕</span>Add Tab</button>`+si("adm","Settings","⚙️"):"")+`<button class="si" onclick="logout()"><span>↪</span>Logout</button></div>`}
 function home(){go("home")}
 function noteN(){const u=me();if(!u)return 0;if(adm(u))autoDone();return (S.notes||[]).filter(n=>n.to===u.id).length}
 function noteM(){M(`<div class="ov" onclick="if(event.target===this)cm()"><div class="sheet" style="max-height:90vh;overflow:auto">${vNotes()||'<p class="m">No new notifications.</p>'}<button class="btn s" onclick="cm()">Close</button></div></div>`)}
@@ -1736,7 +1737,7 @@ function vHome(){const u=me(),ad=seeAll(),h=new Date().getHours(),g=h<12?"Good m
 ${la==null?`<div class="m" style="padding:18px 4px">No results entered yet for ${S.fy}. Once marks are in, the average score, each grade and the trend from exam to exam show here.</div>`:`<div class="d-sc">Latest exam: <b>${esc(la.e)}, Term ${la.t} ${S.fy}</b> · ${la.n} of ${L.length} learners have results</div><div class="d-ovg"><div class="d-donut"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="48" fill="none" stroke="#DCE2F2" stroke-width="13"/><circle cx="60" cy="60" r="48" fill="none" stroke="#173B95" stroke-width="13" stroke-linecap="round" stroke-dasharray="${(dp*C/100).toFixed(1)} ${C}" transform="rotate(-90 60 60)"/></svg><div class="d-dc"><b>${Math.round(all)}%</b><span>Overall Performance</span></div></div>
 <div class="d-leg"><div class="m" style="margin:0 0 2px;font-size:12px">Mean score by ${ad?"grade":"class"}</div>${rows.map(r=>`<div><i style="background:${r.c}"></i><span>${esc(r.l)}</span><b>${r.v==null?"–":Math.round(r.v)+"%"}</b>${r.v==null?"":`<em class="d-lv">${gr(r.v)}</em>`}</div>`).join("")}${pv?`<div class="d-ch2 ${la.v>=pv.v?"d-up":"d-dn"}">${la.v>=pv.v?"▲":"▼"} ${Math.abs(r1(la.v-pv.v))} pts vs ${esc(pv.e)} T${pv.t}</div>`:""}</div>
 <div class="d-bars">${tb.map((x,i)=>`<div class="d-bc"><span class="d-bv">${Math.round(x.v)}%</span><div class="d-bw"><i style="height:${Math.max(3,Math.min(100,x.v))}%;${i===tb.length-1?"":"opacity:.55"}"></i></div><span class="d-bl">T${x.t} ${sh[x.e]||esc(x.e)}</span></div>`).join("")}</div></div>`}</section>
-<section class="d-card d-act"><div class="d-ch"><h3>⚡ Quick Actions</h3></div><div class="d-qg">${[["class","q1","🧾","Remedial"],["attendance","q2","✅","Register"],["tt","q3","🗓️","Timetable"],ad&&(adm()||isVw())?["teachers","q4","👩‍🏫","Teachers"]:["prof","q4","🪪","My Profile"],["ann","q5","📢","Announcements"],["leaders","q6","🎖️","Student Leaders"],["books","q1","📚","Books"],adm()?["sms","q2","✉️","Messages"]:0,isOwnerAdm()?["coll","q3","💵","Other Money"]:0].filter(Boolean).map(x=>qa(x[0],x[1],x[2],x[3],"")).join("")}</div></section></div>
+<section class="d-card d-act"><div class="d-ch"><h3>⚡ Quick Actions</h3></div><div class="d-qg">${edTools().map((x,i)=>qa(x[0],x[1]+(i>2?" ed-dk":""),x[2],x[3],"")).join("")}</div></section></div>
 <div class="d-foot"><i>i</i><span>${esc(SN())}${mot?" &nbsp;|&nbsp; "+esc(mot):""}</span></div></div>`}
 /* ---------- class results tools: download, top 3, process, notifications, place students ---------- */
 const capw=w=>w.charAt(0).toUpperCase()+w.slice(1).toLowerCase();
@@ -3865,5 +3866,42 @@ body .scrim,body .scrim.show{display:none!important}
 #app .hd .logo div div+div{font-size:11px!important}
 }
 #app .hd .logo div{text-transform:none!important;letter-spacing:0!important}
+</style>
+<style id="ed-phone">
+@media screen and (min-width:900px){body .side .si.ed-ph{display:none!important}}
+@media screen and (max-width:899px){
+.d-qa.ed-dk,.d-foot,.d-bic,.d-bt p,.d-bt q,.ed-motto,.ed-tag{display:none!important}
+#app .wrap{padding:12px 14px 110px!important}
+#app .has-side .hd{padding-left:10px!important;padding-right:10px!important;flex-wrap:nowrap}
+#app .hd>div:first-child{min-width:0;flex:1}
+#app .hd .logo,#app .hd .logo>div:last-child{min-width:0}
+#app .hd .ttl{font-size:15px!important;line-height:1.25!important;white-space:normal!important}
+#app .hd .logo div div+div{display:none!important}
+#app .hd .logo>div>div:nth-child(2){display:none!important}
+.ed-hr{gap:2px;flex:none}.ed-user{padding:6px!important}.ed-bell{padding:8px 6px}
+.dash{gap:14px}
+.d-ban{flex-direction:column!important;justify-content:center;padding:14px!important;gap:6px!important;height:112px;min-height:0!important}
+.d-ban::before{position:absolute;top:0;right:0;bottom:0;width:52%!important;height:auto;margin:0!important;aspect-ratio:auto!important;background-position:60% center!important;-webkit-mask-image:linear-gradient(90deg,transparent,#000 30%);mask-image:linear-gradient(90deg,transparent,#000 30%)}
+.d-ban .d-bt,.d-ban .d-date{position:relative!important;z-index:1;width:54%!important}
+.d-bt h2{font-size:19px!important;line-height:1.25}.d-bt h2 em{display:block}
+.d-ban .d-date{font-size:11.5px!important}
+.d-ban .d-date{background:none!important;padding:0!important;font-weight:500;opacity:.85}
+.d-stats{gap:12px!important}
+.d-st{flex-direction:column;align-items:flex-start;gap:10px;padding:14px!important;min-height:0!important}
+.d-sb{width:100%;flex:none}
+.d-lb{font-size:13px}.d-big{font-size:26px!important}.d-sub{font-size:12px}
+.d-card{padding-left:14px!important;padding-right:14px!important}
+.d-ch{margin-left:-14px!important;margin-right:-14px!important;padding:12px 14px!important}
+.d-ovg{grid-template-columns:120px 1fr!important}.d-donut{width:120px;height:120px}
+.d-qg{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important}
+.d-qa{min-height:86px!important;padding:10px 2px!important}.d-qa b{font-size:13px}
+body .side{padding-left:12px;padding-right:12px}
+.ed-crest{width:56px;height:56px}
+body .side h5{font-size:16px!important;margin-bottom:10px!important}
+body .side .sd-main{flex:none;padding-bottom:30px}
+body .side .si{padding:11px 14px!important}
+body #aoL{width:52px;height:52px;padding:0!important;justify-content:center;font-size:0!important;gap:0!important}
+body #aoL i{font-size:17px}
+}
 </style>
 </body></html>
