@@ -412,7 +412,7 @@ function startProgress(){
   function dlDone(){if(S!==me)return;me.dl=1;me.target=me.prompted||me.acc?94:100}
   if(DEMO){me.prompted=1;me.acc=1;var d=0,iv=setInterval(function(){d+=1.6+Math.random()*2.4;me.target=Math.min(88,d);if(d>=88){clearInterval(iv);dlDone();setTimeout(function(){me.inst=1;me.target=100},1800)}},90);return me}
   if(!("caches" in window)||location.protocol==="file:"){dlDone();return me}
-  caches.open("edupulse-v20").then(function(cache){
+  caches.open("edupulse-v39").then(function(cache){
     var chain=Promise.resolve();
     ASSETS.forEach(function(a){chain=chain.then(function(){
       if(S!==me)return;
