@@ -7,5 +7,6 @@ HOW TO UPDATE EDUPULSE ON GITHUB
    A banner says "A new version of Edupulse is ready" - they tap "Update now".
 
 NEXT TIME: if you only changed the app, upload app.html alone.
+In the app, tap the round-arrows icon at the top (next to the search icon) to check for and install updates.
 To force every phone to refresh, also upload sw.js after changing the number in
-const CACHE = "edupulse-v19"  (make it edupulse-v18, v19 and so on).
+const CACHE = "edupulse-v38"  (make it edupulse-v39, v40 and so on).
