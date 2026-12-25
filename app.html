@@ -1140,7 +1140,7 @@ function xlsxSheet(cfg){const n=cfg.heads.length,last=xcol(n-1),c=(r,i,st,t)=>`<
   x+=`<row r="1" ht="22" customHeight="1">${c(1,0,1,cfg.title)}</row><row r="2" ht="20" customHeight="1">${c(2,0,1,cfg.note)}</row><row r="3" ht="18" customHeight="1">${cfg.heads.map((h,i)=>c(3,i,h.g?8:3,h.t)).join("")}</row>`;
   for(let i=0;i<cfg.rows;i++){const r=i+4,a=i%2;x+=`<row r="${r}" ht="15" customHeight="1"><c r="A${r}" s="${a?7:5}"><v>${i+1}</v></c>`;for(let j=1;j<n;j++){const st=j<2?(a?7:5):(a?6:4),v=cfg.data&&cfg.data[i]&&j<=(cfg.dn||2)?cfg.data[i][j-1]:"";x+=v?c(r,j,st,v):`<c r="${xcol(j)}${r}" s="${st}"/>`}x+="</row>"}
   const P=cfg.per,br=[];if(P){for(let i=P;i<cfg.rows;i+=P)br.push(i+3);x=x.replace(/ ht="15" customHeight="1"/g,' ht="20" customHeight="1"')}
-  return x+`</sheetData><mergeCells count="2"><mergeCell ref="A1:${last}1"/><mergeCell ref="A2:${last}2"/></mergeCells><pageMargins left="0.25" right="0.25" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="${P?0:1}"/>${br.length?`<rowBreaks count="${br.length}" manualBreakCount="${br.length}">${br.map(r=>`<brk id="${r}" max="16383" man="1"/>`).join("")}</rowBreaks>`:""}</worksheet>`}
+  return x+`</sheetData><mergeCells count="2"><mergeCell ref="A1:${last}1"/><mergeCell ref="A2:${last}2"/></mergeCells><pageMargins left="0.25" right="0.25" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="${cfg.land?'landscape':'portrait'}" fitToWidth="1" fitToHeight="${P?0:1}"/>${br.length?`<rowBreaks count="${br.length}" manualBreakCount="${br.length}">${br.map(r=>`<brk id="${r}" max="16383" man="1"/>`).join("")}</rowBreaks>`:""}</worksheet>`}
 /* 70 rows: 35 on the front of the paper, 35 on the back */
 function listCfg(k,n,named,rows,data){const heads=[{t:"No.",w:5},{t:"Admission No.",w:14},{t:"Student Name",w:30},...Array.from({length:n},(_,i)=>({t:(named||[])[i]||"",w:(named||[])[i]?12:n>10?4:6,g:1}))];
   return{name:k,title:SN(),note:k,heads,rows,data,per:35}}
@@ -2382,6 +2382,22 @@ function bkLists(){const L=bkLS(),SB=bkLSubs();if(!SB.length)return `<div class=
   return `<div class="card"><h3>⬇ Download a list</h3><div class="m" style="margin-bottom:8px">The list comes with student names, admission numbers, class and subject already filled in. You only fill in the book numbers.</div><div class="fg" style="grid-template-columns:1fr 1fr"><div><label>Class</label><select onchange="bkLS().c=this.value;R()"><option value="all">All classes</option>${cl.map(c=>`<option ${L.c===c?"selected":""}>${esc(c)}</option>`).join("")}</select></div><div><label>Subject</label><select onchange="bkLS().s=this.value;R()"><option value="all">All subjects</option>${SB.map(x=>`<option value="${x[0]}" ${L.s===x[0]?"selected":""}>${esc(x[1])}</option>`).join("")}</select></div></div>
 <div class="acts"><button class="btn" onclick="bkListDl('iss','xlsx')">Issue list (Excel)</button><button class="btn s" onclick="bkListDl('iss','csv')">Issue list (CSV)</button></div><div class="acts"><button class="btn s" onclick="bkListDl('ret','xlsx')">Return list (Excel)</button><button class="btn s" onclick="bkListDl('ret','csv')">Return list (CSV)</button></div><div class="m" style="margin-top:6px"><b>Issue list:</b> students who do not yet have that book. <b>Return list:</b> books still out, with their numbers; write Y or N in the last column.</div></div>
 ${up?`<div class="card" style="border-top:3px solid var(--acc)"><h3>⬆ Upload a filled list</h3><div class="m" style="margin-bottom:8px">Upload the issue list with book numbers filled in and the books are issued. Upload a return list with Y or N filled in and the books are marked returned or not returned. Rows you leave blank are ignored. You can only upload for the subjects and classes you handle.</div><input type="file" accept=".csv,.tsv,.txt,.xlsx,.xlsm" onchange="bkListUp(this)" style="display:block;width:100%;padding:14px;border:2px dashed var(--pri);border-radius:12px;background:transparent;font-size:14px;box-sizing:border-box"></div>`:`<div class="m">Uploading is done by the admin and subject teachers.</div>`}`}
+/* issue list: one row per student, one column per subject */
+const BKSH={eng:"English",kis:"Kiswahili",mat:"Maths",sci:"Science",soc:"Social",pre:"Pre-Tech",agr:"Agric"};
+const bkHd=x=>BKSH[x[0]]||x[1];
+function bkGridDl(by,f){const grid=cls=>{const names=new Set(),M=new Map();cls.forEach(c=>{by[c].forEach(r=>names.add(r[3]));
+    inCls(c).slice().sort((a,b)=>a.name.localeCompare(b.name)).forEach(s=>{if(by[c].some(r=>r[0]===(s.adm||"")&&r[1]===s.name))M.set(s,c)})});
+    const sub=SUBJ.filter(x=>names.has(bkSub(x[0])));
+    return{sub,rows:[...M].map(([s,c])=>({s,c,v:sub.map(x=>{const l=bkHeld(s.id).find(z=>bkSubj(z)===x[0]);return l?"Has "+bkNo(l):""})}))}};
+  if(f==="csv"){const g=grid(Object.keys(by));return dl("edupulse-book-issue-list.csv","\uFEFF"+CSVX([["Admission No.","Student Name","Class",...g.sub.map(bkHd)],...g.rows.map(r=>[r.s.adm||"",r.s.name,r.c,...r.v])]),"text/csv")}
+  dlBin("edupulse-book-issue-list.xlsx",xlsxBook(Object.keys(by).map(c=>{const g=grid([c]),heads=[{t:"No.",w:5},{t:"Adm No.",w:10},{t:"Student Name",w:26},...g.sub.map(x=>({t:bkHd(x),w:11}))];
+    return{name:c,title:c+" book issue",note:"Write the book number under each subject. Leave blank if no book is given.",heads,rows:g.rows.length,data:g.rows.map(r=>[r.s.adm||"",r.s.name,...r.v]),dn:heads.length-1,per:24,land:1}})),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")}
+/* turns a one-row-per-student sheet back into one row per book for the upload checks */
+function bkLong(rows){const nk=v=>String(v||"").toLowerCase().replace(/[^a-z0-9]/g,""),hi=rows.slice(0,10).findIndex(r=>r.some(v=>/^adm/.test(nk(v))));if(hi<0)return rows;
+  const h=rows[hi].map(nk);if(h.some(v=>/^subject/.test(v)))return rows;
+  const cols=[];h.forEach((v,i)=>{const x=SUBJ.find(z=>v&&(v===nk(bkHd(z))||v===nk(z[1])));if(x)cols.push([i,x[1]])});if(!cols.length)return rows;
+  const ia=h.findIndex(v=>/^adm/.test(v)),inm=h.findIndex(v=>/name/.test(v)),ic=h.findIndex(v=>/^class/.test(v)),out=[["Admission","Name","Class","Subject","Book Number"]];
+  rows.slice(hi+1).forEach(r=>cols.forEach(([i,n])=>{const v=String(r[i]==null?"":r[i]).trim();if(v&&!/^has\b/i.test(v))out.push([r[ia],r[inm]||"",ic<0?"":r[ic],n,v])}));return out}
 function bkListDl(kind,f){const L=bkLS(),sub=L.s&&L.s!=="all"?[L.s]:bkLSubs().map(x=>x[0]),by={};let n=0;
   CL.forEach(c=>{if(L.c&&L.c!=="all"&&L.c!==c)return;const ss=sub.filter(sj=>bkLCls(sj).includes(c));if(!ss.length)return;
     inCls(c).slice().sort((a,b)=>a.name.localeCompare(b.name)).forEach(s=>ss.forEach(sj=>{const H=bkHeld(s.id).filter(l=>bkSubj(l)===sj);
@@ -2389,6 +2405,7 @@ function bkListDl(kind,f){const L=bkLS(),sub=L.s&&L.s!=="all"?[L.s]:bkLSubs().ma
       else if(!H.length){(by[c]=by[c]||[]).push([s.adm||"",s.name,c,bkSub(sj)]);n++}}))});
   if(!n)return T(kind==="ret"?"No books are out for this choice":"Every student here already has this book");
   const hd=kind==="ret"?["No.","Admission No.","Student Name","Class","Subject","Book Number","Returned (Y/N)"]:["No.","Admission No.","Student Name","Class","Subject","Book Number"],w=[5,14,32,12,24,14,16],nm=kind==="ret"?"returns":"issue";
+  if(kind==="iss"){LOG("Books: downloaded issue list");save();return bkGridDl(by,f)}
   LOG("Books: downloaded "+nm+" list ("+n+" rows)");save();
   if(f==="csv"){const o=[hd];let i=0;Object.keys(by).forEach(c=>by[c].forEach(r=>o.push([++i,...r,...Array(hd.length-1-r.length).fill("")])));return dl("edupulse-book-"+nm+"-list.csv","\uFEFF"+CSVX(o),"text/csv")}
   dlBin("edupulse-book-"+nm+"-list.xlsx",xlsxBook(Object.keys(by).map(c=>({name:c,title:SN(),note:(kind==="ret"?"Book return list":"Book issue list")+" - "+c+" - fill in the last column",heads:hd.map((t,i)=>({t,w:w[i],g:i===hd.length-1?1:0})),rows:by[c].length,data:by[c],dn:hd.length-2}))),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")}
@@ -2397,7 +2414,7 @@ async function bkListUp(i){const f=i.files[0];if(!f)return;if(!bkCanIssueAny()){
   else if(/\.(xls|doc|docx|pdf|ods)$/i.test(f.name)){i.value="";return T("Save the file as .xlsx or CSV first, then upload it")}else p=[{rows:rkCsv(await f.text())}];
   i.value="";bkListLoad(p)}catch(e){i.value="";T("Could not read that file. Try saving it as CSV.")}}
 function bkListLoad(parts){const day=today(),who=me().name,skip=[],nk=v=>String(v||"").toLowerCase().replace(/[^a-z0-9]/g,"");let iss=0,ret=0,nx=0,blank=0,ok=false;S.bkl=S.bkl||[];
-  parts.forEach(p=>{const A=p.rows.filter(r=>r.some(v=>String(v).trim())),hi=A.slice(0,10).findIndex(r=>r.some(v=>/^adm/.test(nk(v))));if(hi<0)return;
+  parts.forEach(p=>{const A=bkLong(p.rows.filter(r=>r.some(v=>String(v).trim()))),hi=A.slice(0,10).findIndex(r=>r.some(v=>/^adm/.test(nk(v))));if(hi<0)return;
     const h=A[hi].map(nk),ia=h.findIndex(v=>/^adm/.test(v)),inm=h.findIndex(v=>/name/.test(v)),ic=h.findIndex(v=>/^(class|cls|stream)$/.test(v)),is=h.findIndex(v=>/^subject/.test(v)),ib=h.findIndex(v=>/^book(no|num)/.test(v)),ir=h.findIndex(v=>/^return/.test(v));if(is<0||ib<0)return;ok=true;
     A.slice(hi+1).forEach(r=>{const a=admN(r[ia]),n=String(r[inm]||"").trim(),sx=String(r[is]||"").trim(),k=nk(sx),no=bkKey(r[ib]),lab=(n||a)+(sx?" ("+sx+")":"");if(!a&&!n)return;
       const st=(a&&S.st.find(x=>admN(x.adm)===a))||(n&&ic>=0?S.st.find(x=>!x.left&&x.cls===rkCls(r[ic])&&x.name.toLowerCase()===n.toLowerCase()):null);
@@ -3621,7 +3638,13 @@ function ask(msg,label,fn){const dg=/delet|clear|erase|remove|reset|replace|re-g
   M(`<div class="ov" onclick="if(event.target===this)cm()"><div class="sheet bm ${dg?"danger":"warn2"}" role="alertdialog" aria-modal="true"><div class="bmh"><span class="bmi">${dg?"⚠️":"❓"}</span><div><h3>${dg?"Please confirm":"Confirm"}</h3><div style="font-size:14px;line-height:1.5;margin-top:4px">${esc(msg).replace(/\n/g,"<br>")}</div></div></div><button class="btn ${dg?"dn":""}" onclick="cm();ask.f()">${esc(label)}</button><button class="btn s" style="margin-top:8px" onclick="cm()">Cancel</button></div></div>`)}
 
 /* ===== end V2 block ===== */
-(async()=>{await dbBoot();load();try{let n=0;S.users.forEach(u=>{if(u.role==="teacher"&&!hasPw(u)){u.pass=pw6();n++}});if(n)save()}catch(e){}try{let x=sessionStorage.getItem("os_sess"),u=x&&U(x);if(!u){x=localStorage.getItem("os_keep");u=x&&U(x);if(u&&(u.role!=="teacher"||adm(u))){u=null;localStorage.removeItem("os_keep")}}if(u&&(u.role==="admin"||u.role==="teacher"||u.role==="secretary")&&hasPw(u)&&!u.suspended){ui.sess=x;ui.week=S.week;pwFill();if(u.role==="teacher"&&!adm(u))ui.cls=u.cls}}catch(e){}R();navInit();setInterval(purgePub,36e5);osBoot();})();
+const VK=['tab','cls','grade','cp','ptab','week'];
+function viewBack(){try{const v=JSON.parse(sessionStorage.getItem('os_view')||'null');if(!v)return;
+  if(!ui.sess&&v.par&&S.st.some(x=>x.id===v.par&&!x.left)){ui.par=v.par;ui.pl=0}
+  if((ui.sess&&ui.sess===v.sess)||(ui.par&&ui.par===v.par)){VK.forEach(k=>{if(v[k]!==undefined)ui[k]=v[k]});setTimeout(()=>scrollTo(0,v.y||0),150)}}catch(e){}}
+function viewKeep(){const put=()=>{try{const v={sess:ui.sess,par:ui.par,y:scrollY};VK.forEach(k=>v[k]=ui[k]);sessionStorage.setItem('os_view',JSON.stringify(v))}catch(e){}};
+  addEventListener('pagehide',put);document.addEventListener('visibilitychange',put);setInterval(put,1000)}
+(async()=>{await dbBoot();load();try{let n=0;S.users.forEach(u=>{if(u.role==="teacher"&&!hasPw(u)){u.pass=pw6();n++}});if(n)save()}catch(e){}try{let x=sessionStorage.getItem("os_sess"),u=x&&U(x);if(!u){x=localStorage.getItem("os_keep");u=x&&U(x);if(u&&(u.role!=="teacher"||adm(u))){u=null;localStorage.removeItem("os_keep")}}if(u&&(u.role==="admin"||u.role==="teacher"||u.role==="secretary")&&hasPw(u)&&!u.suspended){ui.sess=x;ui.week=S.week;pwFill();if(u.role==="teacher"&&!adm(u))ui.cls=u.cls}}catch(e){}viewBack();R();navInit();viewKeep();setInterval(purgePub,36e5);osBoot();})();
 </script><script>
 /* Auto-update: look for a new version often and offer a one-tap refresh */
 (function(){if(!("serviceWorker" in navigator)||location.protocol==="file:")return;
@@ -4089,7 +4112,7 @@ function gate(){const ok='Notification' in window&&'serviceWorker' in navigator,
   if(g&&g.dataset.p===p)return false;g&&g.remove();
   const o=box('ntcgate',`<h3>🔔 Turn on notifications</h3><p>${!ok?'This browser cannot show notifications. On iPhone, use Share, then Add to Home Screen, and open Edupulse from that icon.':p==='denied'?'Notifications are blocked. Open your phone settings for this app or browser, allow Notifications, then reopen Edupulse.':'School announcements and fee messages are sent as notifications. Allow them to continue.'}</p><button class="btn">${!ok?'Continue':p==='denied'?'Check again':'Allow notifications'}</button>`);
   o.dataset.p=p;o.querySelector('button').onclick=()=>{if(!ok){skip=1;o.remove()}else if(p==='denied')location.reload();else Notification.requestPermission().then(check)};return false}
-async function push(a,key){try{const r=await navigator.serviceWorker.ready;await r.showNotification('New from school',{body:a.text,tag:key,icon:'icons/icon-192.png',badge:'icons/favicon-32.png',vibrate:[300,100,300],requireInteraction:true})}catch(e){}}
+async function push(a,key){try{const r=await navigator.serviceWorker.ready;await r.showNotification('Edupulse',{body:a.text,tag:key,icon:'icons/icon-192.png',badge:'icons/favicon-32.png',vibrate:[300,100,300],requireInteraction:true})}catch(e){}}
 function check(){try{if(!S)return;
   const par=ui.par&&S.st.find(x=>x.id===ui.par),u=!par&&ui.sess&&!ui.kmOwner&&me();if(!par&&!u){document.getElementById('ntcgate')?.remove();return}
   const allowed=gate();if(!allowed&&!document.hidden)return;
@@ -4108,4 +4131,12 @@ setInterval(check,3000);
 setInterval(()=>{if(document.hidden&&window.Notification&&Notification.permission==='granted')syncNow({}).then(check)},30000);
 })();
 </script>
+<style id="qa-phone">
+@media (max-width:700px){
+ .d-card div.d-qa{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0;padding:0;min-height:0;background:none;transform:none}
+ .d-card div.d-qa button{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;min-width:0;min-height:96px;padding:12px 4px 10px;border:1px solid #F1DDE0;border-radius:16px;background:#FFF9F9;color:#4A1520;font-size:12.5px;line-height:1.25;text-align:center}
+ .d-card div.d-qa button span{display:flex;align-items:center;justify-content:center;width:46px;height:46px;border-radius:50%;background:#FBEAEC;font-size:23px;line-height:1}
+ .d-card div.d-qa button:active{background:#FBEAEC;transform:scale(.96)}
+}
+</style>
 </body></html>
