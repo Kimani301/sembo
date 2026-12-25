@@ -1,6 +1,6 @@
 /* Edupulse service worker: opens the saved app at once, fetches updates in the background.
    Change the number below every time you upload a new version of the app. */
-const CACHE = "edupulse-v41";
+const CACHE = "edupulse-v46";
 
 self.addEventListener("install", e => {
   self.skipWaiting();
