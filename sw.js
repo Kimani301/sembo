@@ -1,6 +1,6 @@
 /* Edupulse service worker: opens the saved app at once, fetches updates in the background.
    Change the number below every time you upload a new version of the app. */
-const CACHE = "edupulse-v46";
+const CACHE = "edupulse-v47";
 
 self.addEventListener("install", e => {
   self.skipWaiting();
@@ -62,4 +62,11 @@ self.addEventListener("fetch", e => {
       return m || net;
     })
   );
+});
+
+// Tapping a notification opens the app
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true })
+    .then(l => { const c = l.find(x => x.url.includes("app.html")); return c ? c.focus() : self.clients.openWindow("./app.html"); }));
 });
