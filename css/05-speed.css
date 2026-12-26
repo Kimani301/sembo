@@ -1,0 +1,6 @@
+
+html{-webkit-tap-highlight-color:transparent}
+button,.chip,.si,.lr,[onclick],select,summary,label{touch-action:manipulation}
+.lr{content-visibility:auto;contain-intrinsic-size:auto 72px}
+@media print{.lr{content-visibility:visible}}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}

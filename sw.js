@@ -1,13 +1,12 @@
 /* Edupulse service worker: opens the saved app at once, fetches updates in the background.
    Change the number below every time you upload a new version of the app. */
-const CACHE = "edupulse-v52";
+const CACHE = "edupulse-v55";
 
 self.addEventListener("install", e => {
   self.skipWaiting();
-  e.waitUntil(caches.open(CACHE).then(c => Promise.all(
-    ["./", "./app.html", "./manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"]
-      .map(u => c.add(new Request(u, { cache: "reload" })).catch(() => {}))
-  )).catch(() => {}));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(
+    ["./", "./app.html", "./manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png","css/01-main.css?v=30","css/02-crimson-editorial-theme.css?v=30","css/03-welcome-crimson-fix.css?v=30","css/04-crimson-brand-mark.css?v=30","css/05-speed.css?v=30","css/06-layout-v2.css?v=30","css/07-tabs-fit.css?v=30","js/01-core.js?v=30","js/02-part.js?v=30","js/03-speed.js?v=30","js/04-ask-edupulse.js?v=30","js/05-tabs-fit.js?v=30","css/08-edu-dash.css?v=30","css/09-declutter.css?v=30","js/06-part.js?v=30","js/07-notices.js?v=30","css/10-qa-phone.css?v=30"].map(u => new Request(u, { cache: "reload" }))
+  )));
 });
 
 self.addEventListener("activate", e => {
@@ -28,8 +27,7 @@ self.addEventListener("fetch", e => {
   // The app itself: open the saved copy at once, refresh it in the background for next time
   if (r.mode === "navigate" && u.pathname.endsWith("/app.html")) {
     const net = fetch(r.url, { cache: "no-cache" }).then(async res => {
-      if (res.ok && !res.redirected) await (await caches.open(CACHE)).put("./app.html", res.clone());
-      return res;
+            return res;
     });
     e.waitUntil(net.catch(() => {}));
     e.respondWith(

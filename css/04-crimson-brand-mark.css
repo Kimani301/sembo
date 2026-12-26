@@ -1,0 +1,17 @@
+
+/* Signature Osembo monogram: ivory face, crimson O, champagne rim */
+.mono{
+  width:48px!important;height:48px!important;min-width:48px!important;
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  border:2.5px solid #D2AD68!important;border-radius:50%!important;
+  background:radial-gradient(circle at 32% 25%,#FFFFFF 0%,#FFF7F0 62%,#F0E2D9 100%)!important;
+  color:#7E0F22!important;
+  font-family:Georgia,"Times New Roman",serif!important;
+  font-size:29px!important;font-weight:800!important;line-height:1!important;
+  text-shadow:0 1px 0 rgba(255,255,255,.9)!important;
+  box-shadow:0 0 0 3px rgba(210,173,104,.18),0 3px 10px rgba(35,10,15,.22)!important;
+}
+.hd .mono,.hero .mono,.welcome .mono{
+  background:radial-gradient(circle at 32% 25%,#FFFFFF 0%,#FFF7F0 62%,#F0E2D9 100%)!important;
+  color:#7E0F22!important;border-color:#D2AD68!important;
+}

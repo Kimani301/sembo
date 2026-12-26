@@ -1,0 +1,15 @@
+
+/* Match the home welcome banner to the crimson identity */
+.welcome{
+  background:linear-gradient(118deg,#480915 0%,#7E0F22 58%,#A81E36 100%) !important;
+  color:#FFFEFC !important;
+  border-bottom:3px solid #C69A55 !important;
+  box-shadow:0 8px 22px rgba(100,20,33,.16) !important;
+}
+.welcome .mono{
+  color:#F4D9A8 !important;
+  border:2px solid #D2AD68 !important;
+  background:rgba(255,255,255,.08) !important;
+}
+.welcome div{color:inherit}
+.welcome div[style*="font-style:italic"]{color:#F4D9A8 !important}

@@ -1,0 +1,28 @@
+
+/* ===== Tabs fit: one tab bar that works on phones, tablets and laptops ===== */
+:root{--hdh:72px}
+#app .tabs{display:flex!important;flex-wrap:nowrap!important;justify-content:flex-start!important;overflow-x:auto!important;overflow-y:hidden!important;-webkit-overflow-scrolling:touch;scrollbar-width:none;overscroll-behavior-x:contain;scroll-snap-type:x proximity;gap:0;
+  top:calc(var(--hdh) + env(safe-area-inset-top,0px))!important;
+  padding-left:max(clamp(14px,2.4vw,30px),calc((100% - 1180px)/2 + clamp(14px,2.4vw,30px)))!important;padding-right:max(clamp(14px,2.4vw,30px),calc((100% - 1180px)/2 + clamp(14px,2.4vw,30px)))!important}
+#app .tabs::-webkit-scrollbar{display:none}
+#app .tabs>button{flex:1 0 auto!important;width:auto!important;min-width:64px!important;min-height:54px!important;padding:8px 7px!important;
+  display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:3px!important;
+  white-space:nowrap!important;overflow-wrap:normal!important;font-size:clamp(11.5px,3.3vw,13.5px)!important;letter-spacing:-.01em;scroll-snap-align:center}
+#app .tabs>button .ti{font-size:20px!important;line-height:1}
+#app .tabs>button:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+#app .tabs[data-r="1"]{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
+#app .tabs[data-l="1"]{-webkit-mask-image:linear-gradient(90deg,transparent,#000 28px);mask-image:linear-gradient(90deg,transparent,#000 28px)}
+#app .tabs[data-l="1"][data-r="1"]{-webkit-mask-image:linear-gradient(90deg,transparent,#000 28px,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,transparent,#000 28px,#000 calc(100% - 28px),transparent)}
+@media(max-width:600px){
+  #app .tabs{padding-left:0!important;padding-right:0!important}
+  #app .hd .ttl{font-size:clamp(14px,4vw,17px)!important;line-height:1.15!important}
+  #app .hd .mono{width:34px!important;height:34px!important;font-size:19px!important}
+  #app .hd .logo{gap:8px!important}
+}
+@media(min-width:1000px){
+  #app .tabs{padding-left:max(clamp(24px,3vw,48px),calc((100% - 1500px)/2 + clamp(24px,3vw,48px)))!important;padding-right:max(clamp(24px,3vw,48px),calc((100% - 1500px)/2 + clamp(24px,3vw,48px)))!important}
+}
+@media(min-width:900px){
+  #app .tabs>button{flex:0 0 auto!important;flex-direction:row!important;gap:9px!important;padding:0 26px!important;min-height:56px!important;font-size:15px!important;letter-spacing:0}
+  #app .tabs>button .ti{font-size:19px!important}
+}
