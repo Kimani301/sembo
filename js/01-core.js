@@ -100,8 +100,7 @@ function vLogin(){
   tab=(k,ic,l)=>`<button class="ltab ${t===k?"on":""}" onclick="ui.lt='${k}';R()"><span>${ic}</span>${l}</button>`,
   pwBox=ph=>`<label for="pw">Password</label><div class="pwrow"><input id="pw" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${ph}" onkeydown="if(event.key==='Enter')login()">${eye}</div>`;
   let body="";
-  if(t==="tch"){let last="";try{last=localStorage.getItem("os_last")||""}catch(e){}const L=S.users.filter(u=>u.role==="teacher"&&!u.suspended).sort((a,b)=>a.name.localeCompare(b.name));
-    body=`<label for="uid">Your name</label><select id="uid"><option value="">Select your name</option>${L.map(u=>`<option value="${esc(u.id)}" ${u.name===last?"selected":""}>${esc(u.name)}</option>`).join("")}</select>${pwBox("Your password")}<label class="keep"><input id="keep" type="checkbox"> Keep me signed in on this device</label><button class="btn" onclick="loginTeacher()">Teacher log in</button><div class="m" style="margin-top:10px">First time? Use the password the school gave you, then set your own from the menu (Change password). Forgot it? Ask the administrator.</div>`}
+  if(t==="tch"){body=`<label for="em">Email</label><input id="em" type="email" autocomplete="username" autocapitalize="off" spellcheck="false">${pwBox(ui.tn?"Create a password (8+ characters)":"Your password")}${ui.tn?`<label for="cd">Code from the admin</label><input id="cd" autocapitalize="characters" autocomplete="off">`:""}<button class="btn" onclick="loginTeacher()">${ui.tn?"Join":"Teacher log in"}</button><button class="btn s" style="margin-top:8px" onclick="ui.tn=!ui.tn;R()">${ui.tn?"I already joined":"First time? Enter your code"}</button>${ui.tn?"":`<button class="btn s" style="margin-top:8px" onclick="tchForgot()">Forgot password?</button>`}`}
   else if(t==="res")body=`<label for="uid">Child's admission number</label><input id="uid" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="e.g. OS100" onkeydown="if(event.key==='Enter')loginParent()">${pwBox("Leave empty the first time").replace("login()","loginParent()")}<button class="btn" style="margin-top:12px" onclick="loginParent()">Open parent portal</button><div class="m" style="margin-top:10px">First time? Enter only the admission number, then create your password. Forgot it? Ask the school to reset it.</div>`;
   else if(t==="sec")body=`${pwBox("Secretary password")}<button class="btn" style="margin-top:12px" onclick="loginSecretary()">Secretary log in</button><div class="m" style="margin-top:10px">Forgot the password? Ask the administrator to set a new one.</div>`;
   else body=`<label for="em">Email</label><input id="em" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="Admin email">${pwBox("Enter password")}<button class="btn" style="margin-top:12px" onclick="login()">Admin log in</button>`;
@@ -138,16 +137,6 @@ function parStore(s){const n=String($("#pp1").value||"").trim();if(n.length<6){T
 function parFirstSave(){const s=S.st.find(x=>x.id===parNew&&!x.left);if(!s)return cm();if(s.pph){cm();return T("A password was already set. Log in with it, or ask the school to reset it.")}
   if(!parStore(s))return;parIn(s,"L:par:"+admN(s.adm),lockOf("L:par:"+admN(s.adm)));T("Password saved")}
 /* Teachers tab: name or phone number + password */
-function loginTeacher(){
-  const id=($("#uid")||{}).value||"",secret=($("#pw")||{}).value||"";
-  if(!id||!secret)return T("Select your name and enter your password");
-  const k="L:t"+id,L=lockOf(k);if(Date.now()<L.t)return T("Too many attempts. Try again in 10 minutes.");
-  const u=S.users.find(x=>x.id===id&&x.role==="teacher");
-  if(u&&!hasPw(u))return T("No password yet. Ask the administrator for one.");
-  const hit=u&&pwOk(u,secret,false)?u:null;
-  if(!hit)return failLogin(k,L);
-  if(hit.suspended)return T("This account cannot be used right now. Please contact the school administrator.");
-  okLogin(k,L);startSess(hit);T("Welcome, "+hit.name);R()}
 /* ---------- Firebase sign-in (admin) ---------- */
 const FB_KEY="AIzaSyD-71LM0W-AyVpndh_0w5Wgv4enWbViS3s",FB_ADMIN="pWBs5TuBwWZRdY8ye2bAMn76FUg2";
 const fbTok=()=>{try{return JSON.parse(localStorage.getItem("os_fb")||"null")}catch(e){return null}};
@@ -158,12 +147,12 @@ async function fbSignIn(email,password){
   if(d.localId!==FB_ADMIN)throw new Error("NOT_ADMIN");
   return{id:d.idToken,ref:d.refreshToken,exp:Date.now()+(+d.expiresIn-60)*1000,email}}
 async function fbIdToken(){
-  let t=fbTok();if(!t)throw new Error("Admin sign-in needed to sync");
+  let t=fbTok();if(!t)throw new Error("Sign-in needed to sync");
   if(Date.now()<t.exp)return t.id;
   const r=await fetch("https://securetoken.googleapis.com/v1/token?key="+FB_KEY,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"refresh_token",refresh_token:t.ref})});
   const d=await r.json();if(!r.ok){if(r.status===400)localStorage.removeItem("os_fb");throw new Error("Log out and log in again to sync")}
-  if(!fbTok())throw new Error("Admin sign-in needed to sync"); /* logged out while refreshing */
-  t={id:d.id_token,ref:d.refresh_token,exp:Date.now()+(+d.expires_in-60)*1000,email:t.email};fbKeep(t);return t.id}
+  if(!fbTok())throw new Error("Sign-in needed to sync"); /* logged out while refreshing */
+  t=Object.assign(t,{id:d.id_token,ref:d.refresh_token,exp:Date.now()+(+d.expires_in-60)*1000});fbKeep(t);return t.id}
 /* offline unlock: a slow, salted check of the last successful sign-in, kept on this device only */
 const hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,"0")).join("");
 async function offHash(email,pw,salt){const k=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveBits"]);
@@ -189,10 +178,44 @@ async function loginAdmin(){
   finally{admBusy=0}}
 async function fbReset(){const t=fbTok();if(!t)return T("Log in online first");
   try{const r=await fetch("https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key="+FB_KEY,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({requestType:"PASSWORD_RESET",email:t.email})});if(!r.ok)throw 0;cm();T("Reset link sent to "+t.email)}catch(e){T("Could not send the email. Check your connection.")}}
+/* ---------- teacher sign-in: own email and password, joined once with the admin's code ---------- */
+async function fbAuth(kind,email,password){
+  const r=await fetch("https://identitytoolkit.googleapis.com/v1/accounts:"+kind+"?key="+FB_KEY,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password,returnSecureToken:true})});
+  const d=await r.json();if(!r.ok)throw new Error((d.error&&d.error.message)||"Sign-in failed");
+  return{uid:d.localId,id:d.idToken,ref:d.refreshToken,exp:Date.now()+(+d.expiresIn-60)*1000,email}}
+async function dbAt(path,method,body){const tk=await fbIdToken();
+  const r=await fetch(SYNC_DEFAULT.url.replace(/\/+$/,"")+"/schools/"+SYNC_DEFAULT.id+"/"+path+".json?auth="+encodeURIComponent(tk),{method:method||"GET",body:body===undefined?undefined:JSON.stringify(body)});
+  if(!r.ok)throw new Error(r.status===401||r.status===403?"DENIED":"Database error "+r.status);return r.json()}
+const tchTid=()=>(fbTok()||{}).tid;
+const tchMay=u=>/^(o\|(res|attendance|cdone)\||a\|(announcements|log)\||v\|log$)/.test(u); /* must match database.rules.json */
+async function loginTeacher(){
+  const v=id=>String(($(id)||{}).value||""),email=v("#em").trim().toLowerCase(),pw=v("#pw"),code=v("#cd").replace(/[\s-]/g,"").toUpperCase(),first=!!ui.tn;
+  if(!email||pw.length<8||(first&&code.length!==10))return T(first?"Enter email, a password of 8+ characters and the 10-character code":"Enter your email and password");
+  if(admBusy)return;admBusy=1;T("Checking…");
+  try{let t;
+    if(first){try{t=await fbAuth("signUp",email,pw)}catch(e){if(!/EMAIL_EXISTS/.test(e.message))throw e;t=await fbAuth("signInWithPassword",email,pw)}}
+    else t=await fbAuth("signInWithPassword",email,pw);
+    fbKeep(t);let m=await dbAt("members/"+t.uid);
+    if(!m){if(!first){localStorage.removeItem("os_fb");return T("No access yet. Tap ‘First time’ and enter your code")}
+      const inv=await dbAt("invites/"+code);if(!inv||inv.used)throw new Error("CODE");
+      m={tid:inv.tid,code};await dbAt("","PATCH",{["members/"+t.uid]:m,["invites/"+code+"/used"]:t.uid})}
+    t.tid=m.tid;fbKeep(t);await syncNow({});const u=U(m.tid);
+    if(!u||u.suspended){localStorage.removeItem("os_fb");return T("Could not load your profile. Ask the admin to open the app online, then try again")}
+    ui.tn=0;startSess(u);R();T("Welcome, "+u.name)}
+  catch(e){localStorage.removeItem("os_fb");T(e.message==="CODE"||e.message==="DENIED"?"That code is wrong or already used":/INVALID|EMAIL_EXISTS/.test(e.message)?"Wrong email or password":e instanceof TypeError?"Connect to the internet and try again":e.message)}
+  finally{admBusy=0}}
+async function tchForgot(){const email=String(($("#em")||{}).value||"").trim();if(!email)return T("Type your email first");
+  try{await fetch("https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key="+FB_KEY,{method:"POST",body:JSON.stringify({requestType:"PASSWORD_RESET",email})});T("If that email is registered, a reset link has been sent")}catch(e){T("Connect to the internet and try again")}}
+async function tchLogout(){
+  await syncNow({});for(let i=0;i<60&&syBusy;i++)await new Promise(r=>setTimeout(r,250));
+  flush(1);const D=[];uCur.forEach((v,k)=>{if(uBase.get(k)!==v)D.push(k)});uBase.forEach((_,k)=>{if(!uCur.has(k))D.push(k)});
+  if(syState!=="ok"||D.some(tchMay))return T("Your work is not uploaded yet. Connect to the internet, then log out");
+  if(D.length&&!confirm("Some changes on this phone cannot be uploaded by a teacher account and will be lost. Log out?"))return;
+  await wipeLocal(+localStorage.getItem("ep_wiped")||0);location.reload()}
 function openRec(m){ui.rec=1;ui.tmp={mode:m,step:1};R()}
 function vRec(){return hero()+`<div class="wrap"><div class="card"><h3>Forgot password</h3><p class="m">Passwords cannot be recovered here.</p><div class="card" style="margin:8px 0"><b>Teachers</b><div class="m">Ask the school administrator for a new password.</div></div><div class="card" style="margin:8px 0"><b>Parents</b><div class="m">Ask the school office to reset your password.</div></div><div class="card" style="margin:8px 0"><b>Administrator</b><div class="m">Contact your Edupulse support.</div></div><button class="btn s" style="margin-top:8px" onclick="ui.rec=0;R()">Back to login</button></div></div>`}
-function logout(){ui.sess=null;ui.par=null;ui.pl=0;ui.kmOwner=false;ui.lrole=null;try{sessionStorage.removeItem("os_sess");localStorage.removeItem("os_keep");localStorage.removeItem("os_fb")}catch(e){}R()}
-function pwM(){const u=me();if(!u)return;if(u.role==="admin")return M(`<div class="ov" onclick="if(event.target===this)cm()"><div class="sheet"><h3>Change password</h3><p class="m">We will email you a link to choose a new password.</p><button class="btn" onclick="fbReset()">Email me the link</button><button class="btn s" style="margin-top:8px" onclick="cm()">Cancel</button></div></div>`);M(`<div class="ov" onclick="if(event.target===this)cm()"><div class="sheet"><h3>Change password</h3><p class="m">Choose any password you like: letters, numbers, symbols or a short phrase.</p>${hasPw(u)?`<label>Current password</label><input id="pc" type="password" autocomplete="current-password">`:""}<label>New password</label><input id="pn" type="password" autocomplete="new-password"><label>Confirm new password</label><input id="pn2" type="password" autocomplete="new-password" onkeydown="if(event.key==='Enter')pwSave()"><label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" style="width:auto;margin:0" onchange="['pn','pn2'].forEach(i=>{$('#'+i).type=this.checked?'text':'password'})"> Show password</label><button class="btn" onclick="pwSave()">Save password</button><button class="btn s" style="margin-top:8px" onclick="cm()">Cancel</button></div></div>`)}
+function logout(){if(tchTid())return tchLogout();ui.sess=null;ui.par=null;ui.pl=0;ui.kmOwner=false;ui.lrole=null;try{sessionStorage.removeItem("os_sess");localStorage.removeItem("os_keep");localStorage.removeItem("os_fb")}catch(e){}R()}
+function pwM(){const u=me();if(!u)return;if(u.role==="admin"||u.role==="teacher")return M(`<div class="ov" onclick="if(event.target===this)cm()"><div class="sheet"><h3>Change password</h3><p class="m">We will email you a link to choose a new password.</p><button class="btn" onclick="fbReset()">Email me the link</button><button class="btn s" style="margin-top:8px" onclick="cm()">Cancel</button></div></div>`);M(`<div class="ov" onclick="if(event.target===this)cm()"><div class="sheet"><h3>Change password</h3><p class="m">Choose any password you like: letters, numbers, symbols or a short phrase.</p>${hasPw(u)?`<label>Current password</label><input id="pc" type="password" autocomplete="current-password">`:""}<label>New password</label><input id="pn" type="password" autocomplete="new-password"><label>Confirm new password</label><input id="pn2" type="password" autocomplete="new-password" onkeydown="if(event.key==='Enter')pwSave()"><label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" style="width:auto;margin:0" onchange="['pn','pn2'].forEach(i=>{$('#'+i).type=this.checked?'text':'password'})"> Show password</label><button class="btn" onclick="pwSave()">Save password</button><button class="btn s" style="margin-top:8px" onclick="cm()">Cancel</button></div></div>`)}
 function pwSave(){const u=me();if(!u||(u.role!=="admin"&&u.role!=="teacher"&&u.role!=="secretary"))return T("This account cannot change its password here");if(hasPw(u)&&!pwOk(u,$("#pc").value,u.role!=="teacher"))return T("Current password is wrong");const ad=u.role==="admin",n=ad?$("#pn").value.trim():$("#pn").value,n2=ad?$("#pn2").value.trim():$("#pn2").value;if(!n)return T("Type a new password");if(n!==n2)return T("Passwords do not match");pwStore(u,u.role==="teacher"?n:n.trim());u.own=1;LOG("Password changed");save();cm();R();T("Password changed")}
 function handleWho(id){if(id==="__km_owner__"){kmOpen();return}swap(id)}
 function swap(id){const target=U(id);if(!target||target.suspended)return T("This account is suspended");if(target.role==="admin"&&admRevoked()&&!ui.kmOwner)return T("Administrator access is disabled");ui.kmOwner=false;ui.sess=id;const u=me();ui.cls=u.role==="teacher"&&u.cls&&!adm(u)?u.cls:null;ui.grade=null;ui.q="";ui.cp=null;ui.tab="home";R()}
@@ -829,7 +852,7 @@ function stM(c){if(!adm())return;const ad=adm(),names=[...new Set([...S.users.fi
   M(`<div class="ov" onclick="if(event.target===this)cm()"><div class="sheet" style="max-height:90vh;overflow:auto"><h3>Subject teachers, ${esc(c)}</h3><p class="m">Type each teacher’s name. Use the same spelling for the same person so their mean is worked out across all their classes.</p><datalist id="stn">${names.map(n=>`<option value="${esc(n)}">`).join("")}</datalist><div class="mg">${SUBJ.map(x=>`<div><label>${esc(x[1])}</label><input id="st_${x[0]}" list="stn" value="${esc(tOf(x[0],c))}"></div>`).join("")}</div>${ad&&sib?`<label style="display:flex;gap:8px;align-items:center;margin:4px 0 12px"><input type="checkbox" id="st_both" checked style="width:auto;margin:0"> Apply to ${sib} as well</label>`:""}<button class="btn" onclick="saveST('${c}')">Save subject teachers</button><button class="btn s" style="margin-top:8px" onclick="cm()">Cancel</button></div></div>`)}
 function saveST(c){if(!canEdit(c))return;const ad=adm(),both=ad&&sib&&$("#st_both")&&$("#st_both").checked,sib=sibOf(c),T2=both?[c,sib]:[c];
   SUBJ.forEach(x=>{const v=$("#st_"+x[0]).value.trim();T2.forEach(k=>{if(v)S.subjT[x[0]+"|"+k]=v;else delete S.subjT[x[0]+"|"+k]})});LOG("Set subject teachers: "+T2.join(" + "));save();cm();R();T("Subject teachers saved")}
-const APP_VER=36;
+const APP_VER=37;
 const UPDI='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.5-4.2M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.5 4.2M20 20v-4h-4"/></svg>';
 function updM(h){M(`<div class="ov" onclick="if(event.target===this)cm()"><div class="sheet"><h3>App update</h3>${h}<div class="m" style="margin-top:10px">Version ${APP_VER}. Your students, fees and marks stay on this device.</div></div></div>`)}
 async function appCheck(){
@@ -1403,13 +1426,13 @@ function leftM(id){const x=S.st.find(z=>z.id===id);if(x&&!x.left)relM(x.cls,id)}
 function renameM(id){const u=U(id);M(`<div class="ov" onclick="if(event.target===this)cm()"><div class="sheet"><h3>Rename teacher</h3><label>Teacher name</label><input id="tn" value="${esc(u.name)}"><button class="btn" onclick="saveName('${id}')">Save name</button><button class="btn s" style="margin-top:8px" onclick="cm()">Cancel</button></div></div>`)}
 function saveName(id){if(!isAd())return;const n=$("#tn").value.trim();if(!n)return T("Enter a name");const was=U(id).name;if(tk(was)!==tk(n))Object.keys(S.subjT||{}).forEach(k=>{if(tk(S.subjT[k])===tk(was))S.subjT[k]=n});U(id).name=n;save();cm();R()}
 function resetT(id){pwTM(id)}
-function pwTM(id,pre){const a=me();if(!a||a.role!=="admin")return T("Only the admin can set teacher passwords");const u=U(id);if(!u||u.role!=="teacher")return;
-  M(`<div class="ov" onclick="if(event.target===this)cm()"><div class="sheet"><h3>Reset password for ${esc(u.name)}</h3><p class="m">Share it now: it cannot be viewed again after you close this. The teacher logs in with their name and this password.</p><label>Password (any characters)</label><input id="tpw" value="${esc(pre||pw6())}" autocomplete="off"><button class="btn s sm" onclick="$('#tpw').value=pw6()">🎲 Generate a new one</button><button class="btn" style="margin-top:12px" onclick="pwTSave('${id}')">Save password</button><div class="acts"><button class="btn s" onclick="pwTSave('${id}','wa')">Save + WhatsApp</button><button class="btn s" onclick="pwTSave('${id}','cp')">Save + Copy</button></div><button class="btn s" style="margin-top:8px" onclick="cm()">Close</button></div></div>`)}
-function pwTSave(id,how){const a=me();if(!a||a.role!=="admin")return;const u=U(id);if(!u||u.role!=="teacher")return;const v=$("#tpw").value.trim();if(!v)return T("Enter a password");
-  pwIssue(u,v);u.own=0;ui.lk[u.id]={n:0,t:0};lkSave();LOG("Set password for "+u.name);save();const msg="Edupulse teacher login\nName: "+u.name+(u.phone?"\nPhone: "+u.phone:"")+"\nPassword: "+v+"\n\nOpen the Edupulse app, tap Teacher, then enter your name (or phone) and this password. Please keep it private.";
-  if(how==="wa"){window.open("https://wa.me/"+(u.phone?phoneWA(u.phone):"")+"?text="+encodeURIComponent(msg),"_blank","noopener")}
-  else if(how==="cp"){try{navigator.clipboard.writeText(msg).then(()=>T("Saved and copied"),()=>T("Saved. Could not copy"))}catch(e){T("Saved. Could not copy")}}
-  cm();R();if(!how)T("Password saved for "+u.name)}
+async function pwTM(id){const a=me();if(!a||a.role!=="admin")return T("Only the admin can do this");const u=U(id);if(!u||u.role!=="teacher")return;
+  const A="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",code=Array.from(crypto.getRandomValues(new Uint8Array(10)),x=>A[x%32]).join("");
+  try{await tchRevoke(id);await dbAt("invites/"+code,"PUT",{tid:id})}catch(e){return T("Code not created. Log in online as admin, then tap 🔑 again")}
+  syncSoon();const msg="Edupulse: open the app, tap Teacher, then ‘First time’. Your code is "+code+" (works once).";
+  M(`<div class="ov" onclick="if(event.target===this)cm()"><div class="sheet"><h3>Code for ${esc(u.name)}</h3><div class="km-code">${code}</div><p class="m">Works once. Send it only to this teacher.</p><button class="btn" onclick="window.open('https://wa.me/${u.phone?phoneWA(u.phone):""}?text=${encodeURIComponent(msg)}','_blank','noopener')">Send on WhatsApp</button><button class="btn s" style="margin-top:8px" onclick="tchOff('${id}')">Remove this teacher’s access</button><button class="btn s" style="margin-top:8px" onclick="cm()">Done</button></div></div>`)}
+async function tchRevoke(tid){for(const node of ["members","invites"]){const all=await dbAt(node)||{};for(const k in all)if(all[k].tid===tid)await dbAt(node+"/"+k,"DELETE")}}
+async function tchOff(id){try{await tchRevoke(id);cm();T("Access removed")}catch(e){T("Could not remove access. Check your connection")}}
 function nextWk(){if(!adm()||S.week>=W)return;S.week++;save();ui.week=S.week;R()}
 /* ---------- teacher rights (true admin only) ---------- */
 function vRights(){if(me().role!=="admin")return"";const T2=S.users.filter(u=>u.role==="teacher"),n=T2.filter(u=>u.full).length;
@@ -1424,8 +1447,8 @@ function profCard(u){const S2=subjOf(u);return `<div class="card" style="border-
 function vProf(){const u=me();if(adm(u))return vTeachers();return `<h2 class="sec">My profile</h2>${profCard(u)}<div class="m">Only the admin can change these details.</div>${u.cls?vSms().replace('<h2 class="sec">Broadcast SMS</h2>','<h2 class="sec" style="margin-top:22px">✉️ Message parents of '+esc(u.cls)+'</h2>'):""}`}
 function vHomeT(u){if(vwSeen(u))return"";const A=(S.announcements||[]).filter(a=>!a.cls).slice(-5).reverse(),S2=subjOf(u);return `<div class="card" style="border-top:4px solid var(--acc)"><h3>Welcome, ${esc(u.name)}</h3><div class="m">${S2.length?"You teach: "+S2.map(o=>o.n+" ("+o.c.join(", ")+")").join("; "):"No subjects assigned yet. Ask the admin to assign you."}</div>${S2.length&&u.marks!==false?`<button class="btn sm" style="margin-top:10px" onclick="go('marks')">Enter marks</button>`:""}${u.cls?`<button class="btn g sm" style="margin-top:10px;margin-left:6px" onclick="go('prof')">✉️ Message parents</button>`:""}<button class="btn s sm" style="margin-top:10px;margin-left:6px" onclick="vwDismiss()">Dismiss</button></div></div>`}
 function vTeachers(){if(!seeAll())return"";const ad=isAd(),pa=me().role==="admin",T2=S.users.filter(u=>u.role==="teacher");
-  return `<h2 class="sec">Teachers</h2>${ad?`<div class="card"><h3>Add a teacher</h3><label>Full name</label><input id="tn1"><label>Phone (optional)</label><input id="tp1" inputmode="tel" placeholder="07XX XXX XXX">${pa?`<label>Password (leave empty to create one)</label><input id="tpw1" autocomplete="off">`:""}<button class="btn" onclick="addTeacher()">Add teacher</button><p class="m">A teacher does not need a class. Open their profile to make them a class teacher and set responsibilities. Subjects are assigned under Timetable, Who teaches what. ${pa?"A password is created automatically. It is shown to you once the teacher is added, so you can share it.":"The admin sets the teacher’s password."}</p></div>`:""}<h3>All teachers (${T2.length})</h3>`+
-  T2.map(u=>{const S2=subjOf(u);return `<div class="card row" style="--c:${COL[u.cls]||"var(--acc)"};flex-wrap:wrap"><div style="flex:1;min-width:150px"><b>${esc(u.name)}</b> <span class="m">${u.cls?"Class teacher · "+u.cls:"Subject teacher"}</span><div class="m">${S2.length?esc(S2.map(o=>o.n).join(", ")):"No subjects yet"}${(u.resp||[]).length?" · "+esc(u.resp.join(", ")):""}</div><div class="m">${pa?"🔑 Password: <b>"+(hasPw(u)?"set":"not set")+"</b>":hasPw(u)?"Active":"No password yet"}${u.phone?" · "+esc(u.phone):""}</div></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn s sm" onclick="profM('${u.id}')">${ad?"Profile":"View profile"}</button>${ad?`${pa?`<button class="btn s sm" onclick="pwTM('${u.id}')">🔑 Password</button>`:""}<button class="btn s sm" style="color:var(--no)" onclick="rmTeacher('${u.id}')">Remove</button>`:""}</div></div>`}).join("")}
+  return `<h2 class="sec">Teachers</h2>${ad?`<div class="card"><h3>Add a teacher</h3><label>Full name</label><input id="tn1"><label>Phone (optional)</label><input id="tp1" inputmode="tel" placeholder="07XX XXX XXX"><button class="btn" onclick="addTeacher()">Add teacher</button><p class="m">A teacher does not need a class. Open their profile to make them a class teacher and set responsibilities. Subjects are assigned under Timetable, Who teaches what. ${pa?"A password is created automatically. It is shown to you once the teacher is added, so you can share it.":"The admin sets the teacher’s password."}</p></div>`:""}<h3>All teachers (${T2.length})</h3>`+
+  T2.map(u=>{const S2=subjOf(u);return `<div class="card row" style="--c:${COL[u.cls]||"var(--acc)"};flex-wrap:wrap"><div style="flex:1;min-width:150px"><b>${esc(u.name)}</b> <span class="m">${u.cls?"Class teacher · "+u.cls:"Subject teacher"}</span><div class="m">${S2.length?esc(S2.map(o=>o.n).join(", ")):"No subjects yet"}${(u.resp||[]).length?" · "+esc(u.resp.join(", ")):""}</div><div class="m">${pa?"Tap the 🔑 button for a join code":""}${u.phone?" · "+esc(u.phone):""}</div></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn s sm" onclick="profM('${u.id}')">${ad?"Profile":"View profile"}</button>${ad?`${pa?`<button class="btn s sm" onclick="pwTM('${u.id}')">🔑 Password</button>`:""}<button class="btn s sm" style="color:var(--no)" onclick="rmTeacher('${u.id}')">Remove</button>`:""}</div></div>`}).join("")}
 function profM(id,keep){const u=U(id);if(!u||u.role!=="teacher"||!seeAll())return;
   if(!isAd()){M(`<div class="ov" onclick="if(event.target===this)cm()"><div class="sheet" style="max-height:92vh;overflow:auto"><h3>Teacher profile</h3>${profCard(u)}<button class="btn s" style="margin-top:8px" onclick="cm()">Close</button></div></div>`);return}
   const old=document.querySelector("#modal .sheet"),st=old&&keep?old.scrollTop:0;
@@ -1442,7 +1465,7 @@ function saveProf(id){if(!adm())return T("Only the admin can do this");const u=U
 function addTeacher(){if(!adm())return T("Only the admin can do this");const n=$("#tn1").value.trim(),p=$("#tp1").value.replace(/\s/g,"");
   if(!n)return T("Enter the teacher’s name");if(p&&!/^0[17]\d{8}$/.test(p))return T("Enter a valid phone, e.g. 0712345678");
   if(S.users.some(u=>u.role==="teacher"&&u.name.toLowerCase()===n.toLowerCase()))return T("That teacher already exists");
-  const pv=(($("#tpw1")||{}).value||"").trim();const u={id:"t"+Date.now(),name:n,role:"teacher",cls:"",marks:true,resp:[]};if(p)u.phone=p;S.users.push(u);LOG("Added teacher "+n);save();R();T("Teacher added");pwTM(u.id,pv)}
+  const pv=(($("#tpw1")||{}).value||"").trim();const u={id:"t"+Date.now(),name:n,role:"teacher",cls:"",marks:true,resp:[]};if(p)u.phone=p;S.users.push(u);LOG("Added teacher "+n);save();R();T("Teacher added");if(me().role==="admin")pwTM(u.id)}
 function rmTeacher(id){if(!adm())return;const u=U(id);if(!u||u.role!=="teacher")return;if(ui.rt!==id){ui.rt=id;return T("Tap Remove again to confirm")}ui.rt=null;S.users=S.users.filter(x=>x.id!==id);LOG("Removed teacher "+u.name);save();R();T("Teacher removed")}
 /* ---------- student leadership ---------- */
 const LEAD=[["president","School President"],["deputy","Deputy President"],["games","Games Captain"]];
@@ -2573,12 +2596,13 @@ async function syDelta(){let r;syDelta.n=((syDelta.n||0)+1)%10;const q=lastT?{q:
     rv===undefined?uBase.delete(u):uBase.set(u,rv);bch.add(u);if(u.startsWith("o|km|"))km=1}
   if(it.length){applyBatch(it);if(km)kf=syApplyKm();fix();flush(1)}
   const D=[];uCur.forEach((v,k)=>{if(uBase.get(k)!==v)D.push(k)});uBase.forEach((_,k)=>{if(!uCur.has(k))D.push(k)});
-  if(D.length)await syPush(D,uch,bch);
+  const P=tchTid()?D.filter(tchMay):D;if(P.length)await syPush(P,uch,bch);
   await syPersist2(uch,bch);lastT=mt;await idbKv("t",mt);if(it.length)syRender(kf)}
 async function syncNow(o){o=o||{};
   if(!dbReady||!S)return;if(!syCfg()){syPill("none");return}if(syBusy){syAgain=1;return}if(!navigator.onLine){syPill("off");return}
   syBusy=1;syPill("busy");
-  try{const k0=JSON.stringify(S.km);syKm();if(JSON.stringify(S.km)!==k0)fdirty=1;flush();const meta=(await fb("meta")).data,v2=!!(meta&&meta.v2);
+  try{const k0=JSON.stringify(S.km);syKm();if(JSON.stringify(S.km)!==k0)fdirty=1;flush();if(tchTid()&&(await dbAt("members/"+fbTok().uid))===null){await wipeLocal(+localStorage.getItem("ep_wiped")||0);location.reload();return}
+    const meta=(await fb("meta")).data,v2=!!(meta&&meta.v2);
     if(meta&&meta.wiped>+(localStorage.getItem("ep_wiped")||0)){await wipeLocal(meta.wiped);location.reload();return}
     if(o.master||(!v2&&syAdminHere()))await syMaster2(!!o.master);
     else if(!v2){syPill("wait");return}
@@ -2922,4 +2946,4 @@ function viewBack(){try{const v=JSON.parse(sessionStorage.getItem('os_view')||'n
   if((ui.sess&&ui.sess===v.sess)||(ui.par&&ui.par===v.par)){VK.forEach(k=>{if(v[k]!==undefined)ui[k]=v[k]});setTimeout(()=>scrollTo(0,v.y||0),150)}}catch(e){}}
 function viewKeep(){const put=()=>{try{const v={sess:ui.sess,par:ui.par,y:scrollY};VK.forEach(k=>v[k]=ui[k]);sessionStorage.setItem('os_view',JSON.stringify(v))}catch(e){}};
   addEventListener('pagehide',put);document.addEventListener('visibilitychange',put);setInterval(put,1000)}
-(async()=>{await dbBoot();load();try{if(S.users.some(u=>u.pass)){fix();save()}}catch(e){}try{let x=sessionStorage.getItem("os_sess"),u=x&&U(x);if(!u){x=localStorage.getItem("os_keep");u=x&&U(x);if(u&&(u.role!=="teacher"||adm(u))){u=null;localStorage.removeItem("os_keep")}}if(u&&(u.role==="admin"||u.role==="teacher"||u.role==="secretary")&&(u.role==="admin"?!!fbTok():hasPw(u))&&!u.suspended){ui.sess=x;ui.week=S.week;pwFill();if(u.role==="teacher"&&!adm(u))ui.cls=u.cls}}catch(e){}viewBack();R();navInit();viewKeep();setInterval(purgePub,36e5);osBoot();})();
+(async()=>{await dbBoot();load();try{if(S.users.some(u=>u.pass)){fix();save()}}catch(e){}try{let x=sessionStorage.getItem("os_sess"),u=x&&U(x);if(!u){x=tchTid()||localStorage.getItem("os_keep");u=x&&U(x);if(u&&!tchTid()&&(u.role!=="teacher"||adm(u))){u=null;localStorage.removeItem("os_keep")}}if(u&&(u.role==="admin"||u.role==="teacher"||u.role==="secretary")&&(u.role==="admin"?!!fbTok()&&!tchTid():u.role==="teacher"?tchTid()===u.id:hasPw(u))&&!u.suspended){ui.sess=x;ui.week=S.week;pwFill();if(u.role==="teacher"&&!adm(u))ui.cls=u.cls}}catch(e){}viewBack();R();navInit();viewKeep();setInterval(purgePub,36e5);osBoot();})();
