@@ -1,11 +1,11 @@
 /* Edupulse service worker: opens the saved app at once, fetches updates in the background.
    Change the number below every time you upload a new version of the app. */
-const CACHE = "edupulse-v62";
+const CACHE = "edupulse-v64";
 
 self.addEventListener("install", e => {
   self.skipWaiting();
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(
-    ["./", "./app.html", "./manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png","css/01-main.css?v=37","css/02-crimson-editorial-theme.css?v=37","css/03-welcome-crimson-fix.css?v=37","css/04-crimson-brand-mark.css?v=37","css/05-speed.css?v=37","css/06-layout-v2.css?v=37","css/07-tabs-fit.css?v=37","js/01-core.js?v=37","js/02-part.js?v=37","js/03-speed.js?v=37","js/04-ask-edupulse.js?v=37","js/05-tabs-fit.js?v=37","css/08-edu-dash.css?v=37","css/09-declutter.css?v=37","js/06-part.js?v=37","js/07-notices.js?v=37","css/10-qa-phone.css?v=37"].map(u => new Request(u, { cache: "reload" }))
+    ["./", "./app.html", "./manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png","css/01-main.css?v=39","css/02-crimson-editorial-theme.css?v=39","css/03-welcome-crimson-fix.css?v=39","css/04-crimson-brand-mark.css?v=39","css/05-speed.css?v=39","css/06-layout-v2.css?v=39","css/07-tabs-fit.css?v=39","js/01-core.js?v=39","js/02-part.js?v=39","js/03-speed.js?v=39","js/04-ask-edupulse.js?v=39","js/05-tabs-fit.js?v=39","css/08-edu-dash.css?v=39","css/09-declutter.css?v=39","js/06-part.js?v=39","js/07-notices.js?v=39","css/10-qa-phone.css?v=39"].map(u => new Request(u, { cache: "reload" }))
   )));
 });
 

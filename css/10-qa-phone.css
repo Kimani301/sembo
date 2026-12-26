@@ -5,3 +5,10 @@
  .d-card div.d-qa button span{display:flex;align-items:center;justify-content:center;width:46px;height:46px;border-radius:50%;background:#FBEAEC;font-size:23px;line-height:1}
  .d-card div.d-qa button:active{background:#FBEAEC;transform:scale(.96)}
 }
+
+/* phones: four tabs on top, the rest in the left menu */
+@media(max-width:600px){
+  #app .tabs button:nth-child(n+5){display:none!important}
+  #app .side .sd-main{display:block!important}
+  #app .side .sd-main button:nth-child(-n+4){display:none!important}
+}

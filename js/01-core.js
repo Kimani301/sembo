@@ -210,8 +210,30 @@ async function tchLogout(){
   await syncNow({});for(let i=0;i<60&&syBusy;i++)await new Promise(r=>setTimeout(r,250));
   flush(1);const D=[];uCur.forEach((v,k)=>{if(uBase.get(k)!==v)D.push(k)});uBase.forEach((_,k)=>{if(!uCur.has(k))D.push(k)});
   if(syState!=="ok"||D.some(tchMay))return T("Your work is not uploaded yet. Connect to the internet, then log out");
-  if(D.length&&!confirm("Some changes on this phone cannot be uploaded by a teacher account and will be lost. Log out?"))return;
+  if(D.some(u=>!onlyPays(u))&&!confirm("Some changes on this phone cannot be uploaded by a teacher account and will be lost. Log out?"))return;
   await wipeLocal(+localStorage.getItem("ep_wiped")||0);location.reload()}
+/* ---------- class teacher payments: add-only inbox, imported by the admin's phone ---------- */
+const clsKey=c=>String(c||"").replace(/[.#$\[\]\/]/g,"_");
+const baseRow=u=>{const v=uBase.get(u);return v===undefined?null:JSON.parse(v)};
+async function paySend(){ /* teacher: the phone's own unsynced payments are the queue, so this works after being offline */
+  const tid=tchTid(),me_=U(tid);if(!me_||!me_.cls)return;const c=clsKey(me_.cls),mine=new Map(S.st.filter(s=>s.cls===me_.cls).map(s=>[s.id,s])),out={};
+  (S.fp||[]).forEach(x=>{if(mine.has(x.sid)&&!uBase.has("a|fp|"+ke(x.id)))out[x.id]={k:"fee",sid:x.sid,a:x.a,y:x.y,term:x.t,d:x.d||"",m:x.m||"",ref:x.ref||"",rn:x.rn||""}});
+  mine.forEach(s=>{const b=(baseRow("a|st|"+ke(s.id))||{}).pays||{};for(const w in s.pays)if(s.pays[w]>(b[w]||0))out["r_"+s.id+"_"+w+"_"+s.pays[w]]={k:"rem",sid:s.id,w:+w,a:s.pays[w]}});
+  if(!Object.keys(out).length)return;const have=await dbAt("inbox/"+c)||{};
+  for(const id in out)if(!have[id])await dbAt("inbox/"+c+"/"+id,"PUT",Object.assign(out[id],{tid,at:{".sv":"timestamp"}}))}
+let clsSent="";
+async function payImport(){ /* admin: publish who teaches which class, then bring in new payments */
+  const map={};S.users.forEach(u=>{if(u.role==="teacher"&&u.cls&&!u.suspended)map[u.id]=clsKey(u.cls)});
+  if(JSON.stringify(map)!==clsSent){await dbAt("classOf","PUT",map);clsSent=JSON.stringify(map)}
+  const all=await dbAt("inbox")||{},clean=v=>String(v||"").replace(/[<>"'&`\\]/g,"").slice(0,60);let n=0;S.inDone=S.inDone||{};
+  for(const c in all)for(const id in all[c]){const x=all[c][id],s=S.st.find(v=>v.id===x.sid),by=U(x.tid);
+    if(S.inDone[id]||!/^[\w-]+$/.test(id)||!s||clsKey(s.cls)!==c||!by||!(x.a>0&&x.a<=1e6))continue;
+    if(x.k==="fee"){if(!(S.fp||[]).some(f=>f.id===id))S.fp.push({id,sid:s.id,y:+x.y,t:+x.term,a:+x.a,d:clean(x.d),m:clean(x.m),ref:clean(x.ref),rn:clean(x.rn),by:by.name,bt:x.at,ver:0});fRnFill()}
+    else if(x.k==="rem"&&x.w>0&&x.w<=W&&x.a<=WK){const old=s.pays[x.w]||0;if(old&&old!==x.a)CLASH.push({id:"in_"+id,text:s.name+", week "+x.w+": you have KSh "+old+" and "+by.name+" recorded KSh "+x.a+". Kept the higher amount; please check."});s.pays[x.w]=Math.max(old,x.a)}
+    else continue;
+    S.inDone[id]=1;n++;LOG(by.name+" recorded KSh "+x.a+(x.k==="fee"?" school fees":" remedial")+" for "+s.name)}
+  if(n){save();flush(1);syAgain=1;syRender(true)}}
+const onlyPays=u=>{if(u.startsWith("a|fp|"))return true;if(!u.startsWith("a|st|"))return false;const b=baseRow(u),l=uCur.has(u)?JSON.parse(uCur.get(u)):null;if(!b||!l)return false;delete b.pays;delete l.pays;return JSON.stringify(b)===JSON.stringify(l)};
 function openRec(m){ui.rec=1;ui.tmp={mode:m,step:1};R()}
 function vRec(){return hero()+`<div class="wrap"><div class="card"><h3>Forgot password</h3><p class="m">Passwords cannot be recovered here.</p><div class="card" style="margin:8px 0"><b>Teachers</b><div class="m">Ask the school administrator for a new password.</div></div><div class="card" style="margin:8px 0"><b>Parents</b><div class="m">Ask the school office to reset your password.</div></div><div class="card" style="margin:8px 0"><b>Administrator</b><div class="m">Contact your Edupulse support.</div></div><button class="btn s" style="margin-top:8px" onclick="ui.rec=0;R()">Back to login</button></div></div>`}
 function logout(){if(tchTid())return tchLogout();ui.sess=null;ui.par=null;ui.pl=0;ui.kmOwner=false;ui.lrole=null;try{sessionStorage.removeItem("os_sess");localStorage.removeItem("os_keep");localStorage.removeItem("os_fb")}catch(e){}R()}
@@ -293,7 +315,7 @@ function vView(){const c=ui.cls,L=inCls(c),w=ui.week,t=clsT(c),
 <div style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap">${canRem(c)?`<button class="btn g sm" onclick="remAll('${c}')">✓ Mark all paid</button><button class="btn s sm" style="${ui.quick!==false?"background:var(--acc);color:#1F2A37":""}" onclick="ui.quick=(ui.quick===false);R()">Tap to mark paid: ${ui.quick!==false?"on":"off"}</button>`:""}<button class="btn s sm" style="${ui.owe?"background:var(--acc);color:#1F2A37":""}" onclick="ui.owe=!ui.owe;R()">Owing only</button><button class="btn s sm" onclick="exp()">⬇ Download PDF</button><button class="btn s sm" onclick="expCsv()">Excel (CSV)</button><button class="btn s sm" onclick="window.print()">Print</button></div>`+(canRem(c)?`<div class="m" style="margin:0 2px 8px">${ui.quick!==false?"Tap a student to mark KSh "+WK+" paid (tap again to undo). Use ✎ for a different amount.":"Tap a student to enter the amount received."}</div>`:`<div class="m" style="margin:0 2px 8px">Only the class teacher of ${esc(c||"this class")} records remedial payments.</div>`)+rows+recentReceipts()}
 function payM(id){const s=S.st.find(x=>x.id===id);if(!s||!canRem(s.cls))return;const w=ui.week,cur=amt(s,w);
   M(`<div class="ov" onclick="if(event.target===this)cm()"><div class="sheet"><h3>${esc(s.name)}</h3><p class="m">${wl(w)} · remedial</p>${cur?`<div class="m" style="margin-bottom:8px">Paid so far: <b>${fmt(cur)}</b></div>`:""}<button class="btn g" style="font-size:18px;padding:16px" onclick="remSet('${id}',${WK})">✓ Paid KSh ${WK}</button><label style="margin-top:14px">Paid a different amount (KSh)</label><input id="pa" type="number" min="0" max="${WK}" inputmode="numeric" value="${cur&&cur!==WK?cur:""}" placeholder="e.g. 20" onfocus="this.select()"><button class="btn" onclick="remSet('${id}',$('#pa').value)">Save amount</button>${cur?`<button class="btn s" style="margin-top:8px" onclick="remSet('${id}',0)">Clear this week's payment</button>`:""}<button class="btn s" style="margin-top:8px" onclick="cm()">Cancel</button></div></div>`)}
-function remSet(id,a){const s=S.st.find(x=>x.id===id);if(!s||!canRem(s.cls))return;a=Math.round(Number(a||0));if(!(a>=0&&a<=WK))return T("Enter an amount from 0 to "+WK);if(a)s.pays[ui.week]=a;else delete s.pays[ui.week];LOG(s.name+" week "+ui.week+": "+fmt(a));save();cm();R();T(a?"Saved "+fmt(a):"Payment cleared")}
+function remSet(id,a){const s=S.st.find(x=>x.id===id);if(!s||!canRem(s.cls))return;a=Math.round(Number(a||0));if(tchTid()&&a<amt(s,ui.week))return T("Only the admin can reduce or clear a payment");if(!(a>=0&&a<=WK))return T("Enter an amount from 0 to "+WK);if(a)s.pays[ui.week]=a;else delete s.pays[ui.week];LOG(s.name+" week "+ui.week+": "+fmt(a));save();cm();R();T(a?"Saved "+fmt(a):"Payment cleared")}
 function savePay(id){const s=S.st.find(x=>x.id===id);if(!s||!canRem(s.cls))return;remSet(id,$("#pa").value)}
 function remAll(c){if(!canRem(c))return;if(S.hol[ui.week])return T("No collection this week");const L=inCls(c).filter(s=>!amt(s,ui.week));if(!L.length)return T("Everyone is already marked");ask("Mark all "+L.length+" students who have not paid as paid KSh "+WK+" for "+wl(ui.week)+"?","Yes, mark all",()=>{L.forEach(s=>{s.pays[ui.week]=WK});LOG("Remedial "+c+" week "+ui.week+": marked "+L.length+" paid");save();R();T("Done")})}
 /* ---------- robust student list reader (CSV, pasted text and Excel) ---------- */
@@ -852,7 +874,7 @@ function stM(c){if(!adm())return;const ad=adm(),names=[...new Set([...S.users.fi
   M(`<div class="ov" onclick="if(event.target===this)cm()"><div class="sheet" style="max-height:90vh;overflow:auto"><h3>Subject teachers, ${esc(c)}</h3><p class="m">Type each teacher’s name. Use the same spelling for the same person so their mean is worked out across all their classes.</p><datalist id="stn">${names.map(n=>`<option value="${esc(n)}">`).join("")}</datalist><div class="mg">${SUBJ.map(x=>`<div><label>${esc(x[1])}</label><input id="st_${x[0]}" list="stn" value="${esc(tOf(x[0],c))}"></div>`).join("")}</div>${ad&&sib?`<label style="display:flex;gap:8px;align-items:center;margin:4px 0 12px"><input type="checkbox" id="st_both" checked style="width:auto;margin:0"> Apply to ${sib} as well</label>`:""}<button class="btn" onclick="saveST('${c}')">Save subject teachers</button><button class="btn s" style="margin-top:8px" onclick="cm()">Cancel</button></div></div>`)}
 function saveST(c){if(!canEdit(c))return;const ad=adm(),both=ad&&sib&&$("#st_both")&&$("#st_both").checked,sib=sibOf(c),T2=both?[c,sib]:[c];
   SUBJ.forEach(x=>{const v=$("#st_"+x[0]).value.trim();T2.forEach(k=>{if(v)S.subjT[x[0]+"|"+k]=v;else delete S.subjT[x[0]+"|"+k]})});LOG("Set subject teachers: "+T2.join(" + "));save();cm();R();T("Subject teachers saved")}
-const APP_VER=37;
+const APP_VER=39;
 const UPDI='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.5-4.2M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.5 4.2M20 20v-4h-4"/></svg>';
 function updM(h){M(`<div class="ov" onclick="if(event.target===this)cm()"><div class="sheet"><h3>App update</h3>${h}<div class="m" style="margin-top:10px">Version ${APP_VER}. Your students, fees and marks stay on this device.</div></div></div>`)}
 async function appCheck(){
@@ -1397,7 +1419,7 @@ function expCsv(){const u=me(),ad=seeAll(),wk=Array.from({length:W},(_,i)=>i+1),
   live().filter(s=>ad?(!ui.cls||s.cls===ui.cls):s.cls===u.cls).sort((a,b)=>a.cls.localeCompare(b.cls)||a.name.localeCompare(b.name)).forEach(s=>rows.push([s.cls,s.adm||"",s.name,s.parent||"",s.phone||"",...wk.map(w=>amt(s,w)||""),sum(s.pays),arrears(s)]));
   LOG("Exported report");save();dl("edupulse-report.csv",CSVS(rows),"text/csv")}
 function CSVX(rows){return rows.map(r=>r.map(v=>{v=String(v);if(/^[=+\-@]/.test(v)&&isNaN(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'}).join(",")).join("\n")}
-function qk(id){const s=S.st.find(x=>x.id===id);if(!s||!canRem(s.cls))return;if(amt(s,ui.week)>=WK)delete s.pays[ui.week];else s.pays[ui.week]=WK;LOG(s.name+" week "+ui.week+": "+(amt(s,ui.week)?"paid":"cleared"));save();R()}
+function qk(id){const s=S.st.find(x=>x.id===id);if(!s||!canRem(s.cls))return;if(tchTid()&&amt(s,ui.week)>=WK)return T("Only the admin can clear a payment");if(amt(s,ui.week)>=WK)delete s.pays[ui.week];else s.pays[ui.week]=WK;LOG(s.name+" week "+ui.week+": "+(amt(s,ui.week)?"paid":"cleared"));save();R()}
 function editM(id){const s=S.st.find(x=>x.id===id);if(!s||!canEdit(s.cls))return;const ad=adm();ui.cf=null;
   M(`<div class="ov" onclick="if(event.target===this)cm()"><div class="sheet" style="max-height:90vh;overflow:auto"><h3>Edit student</h3><label>Full name</label><input id="e1" value="${esc(s.name)}"><label>Admission number (given by the system, cannot be changed)</label><input id="e0" value="${esc(s.adm||"")}" readonly style="background:var(--line);opacity:.8"><label>Parent / guardian name</label><input id="e2" value="${esc(s.parent||"")}"><label>Parent phone</label><input id="e3" value="${esc(s.phone||"")}">${ad?`<label>Class (change it to transfer)</label><select id="e4">${CL.map(c=>`<option ${c===s.cls?"selected":""}>${c}</option>`).join("")}</select>`:""}<button class="btn" onclick="saveEdit('${id}')">Save changes</button><button class="btn s" style="margin-top:8px" onclick="leftM('${id}')">Release from school</button><button class="btn dn" style="margin-top:8px" onclick="clrM('${id}')">Clear details (keeps name and admission no.)</button><button class="btn s" style="margin-top:8px" onclick="cm()">Cancel</button></div></div>`)}
 function saveEdit(id){const s=S.st.find(x=>x.id===id);if(!s||!canEdit(s.cls))return;const n=$("#e1").value.trim(),p=$("#e3").value.replace(/\s/g,""),c=$("#e4")?$("#e4").value:s.cls;
@@ -2608,6 +2630,7 @@ async function syncNow(o){o=o||{};
     else if(!v2){syPill("wait");return}
     else if(!joined)await syJoin();
     else await syDelta();
+    if(tchTid())await paySend();else if(syAdminHere())await payImport();
     syLast=new Date();syPill("ok")}
   catch(e){syPill(navigator.onLine?"err":"off",e.message)}
   finally{syBusy=0;if(CLASH.length){clashDrain();try{R()}catch(e){}}if(syAgain){syAgain=0;setTimeout(()=>syncNow({}),600)}}}
