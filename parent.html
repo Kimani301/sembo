@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
+<title>My child</title><style>body{font:16px system-ui;margin:0;background:#FBF9F4;color:#14243d}main{max-width:520px;margin:auto;padding:14px}section{background:#fff;border:1px solid #e5e0d4;border-radius:12px;padding:14px;margin-bottom:12px}h1{font-size:22px;color:#6d1027}h2{font-size:16px;margin:0 0 8px}p{margin:4px 0}small{color:#697486}</style>
+<main id="m">Loading…</main><script>
+const DB="https://osembo-734a5-default-rtdb.europe-west1.firebasedatabase.app/schools/gmvtbf6l29ctmuly4o8p052m/parent/";
+const e=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";"),L=o=>Object.values(o||{}),k=n=>"KSh "+Number(n||0).toLocaleString();
+const box=(t,b)=>"<section><h2>"+t+"</h2>"+(b||"<small>Nothing yet</small>")+"</section>";
+async function show(){const m=document.getElementById("m"),key=location.hash.slice(1);
+  if(!/^[A-Za-z0-9]{24}$/.test(key))return m.textContent="Open the full link the school sent you.";
+  let d;try{const r=await fetch(DB+key+".json",{cache:"no-store"});if(!r.ok)throw 0;d=await r.json()}catch(x){return m.textContent="Could not load. Check your internet and try again."}
+  if(!d)return m.textContent="This link is not active. Ask the school to send it again.";
+  m.innerHTML="<h1>"+e(d.name)+"</h1><p><small>"+e(d.school)+" · "+e(d.cls)+" · "+e(d.adm)+" · updated "+e(new Date(d.at).toLocaleString("en-GB"))+"</small></p>"+
+  box("School fees, "+e(d.term),"<p>Balance: <b>"+k(d.bal)+"</b></p>"+L(d.pays).map(p=>"<p>"+e(p.d)+" · "+k(p.a)+" <small>"+e(p.rn)+"</small></p>").join(""))+
+  box("Remedial","<p>Arrears: <b>"+k(d.arr)+"</b></p>")+
+  box("Results",L(d.res).map(r=>"<p><b>"+e(r.n)+"</b></p>"+L(r.m).map(s=>"<p>"+e(s[0])+": "+e(s[1])+"%</p>").join("")).join(""))+
+  box("Attendance","<p>Days present: "+e((d.att||{}).p||0)+" · absent: "+e((d.att||{}).a||0)+"</p>")+
+  box("Announcements",L(d.ann).map(a=>"<p><small>"+e(a.d)+"</small><br>"+e(a.t)+"</p>").join(""))}
+onhashchange=show;show();
+</script>
