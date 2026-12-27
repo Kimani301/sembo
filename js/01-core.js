@@ -236,8 +236,29 @@ async function payImport(){ /* admin: publish who teaches which class, then brin
   if(n){save();flush(1);syAgain=1;syRender(true)}}
 const onlyPays=u=>{if(u.startsWith("a|fp|"))return true;if(!u.startsWith("a|st|"))return false;const b=baseRow(u),l=uCur.has(u)?JSON.parse(uCur.get(u)):null;if(!b||!l)return false;delete b.pays;delete l.pays;return JSON.stringify(b)===JSON.stringify(l)};
 /* ---------- parent links: each child has a secret address showing only that child ---------- */
-let linksOff=false;
-async function parOff(){if(linksOff)return;await dbAt("parent","DELETE");linksOff=true}
+/* ---------- parents: admission number + child's name + parent's phone open that child's page only ---------- */
+const parNorm=(adm,name,phone)=>{const a=String(adm||"").replace(/\s/g,"").toUpperCase(),n=String(name||"").trim().toLowerCase().split(/\s+/).sort().join(" "),p=String(phone||"").replace(/\D/g,"").slice(-9);return a&&n&&p.length===9?a+"|"+n+"|"+p:""};
+const parKeys=new Map();
+async function parKeyFor(t){if(!parKeys.has(t)){const k=await crypto.subtle.importKey("raw",new TextEncoder().encode(t),"PBKDF2",false,["deriveBits"]);
+  const b=await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:new TextEncoder().encode("edupulse-parent"),iterations:20000},k,96);
+  parKeys.set(t,Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,"0")).join(""))}return parKeys.get(t)}
+function parSnap(s){const res=[],att={p:0,a:0};
+  for(const k in S.res){const p=k.split("|");if(p[3]===s.id&&(S.pub||{})[p[0]+"|"+p[1]+"|"+p[2]+"|"+s.cls])res.push({n:p[2]+", Term "+p[1]+" "+p[0],h:rcHtml(s,+p[0],+p[1],p[2]),m:SUBJ.filter(x=>typeof S.res[k][x[0]]==="number").map(x=>[x[1],S.res[k][x[0]]])})}
+  for(const k in S.attendance)if(k.endsWith("|"+s.id)){const v=S.attendance[k].status;if(v==="Present"||v==="Late")att.p++;else if(v==="Absent")att.a++}
+  return{school:S.school||"",name:s.name,adm:s.adm||"",cls:s.cls||"",term:"Term "+S.ft+" "+S.fy,bal:TF-fPaid(s,S.fy,S.ft),arr:arrears(s),
+    pays:fpOk(s,S.fy,S.ft).map(x=>({d:x.d||"",a:x.a,rn:x.rn||""})),res,att,ann:(S.announcements||[]).filter(a=>annPar(a)&&(!a.cls||a.cls===s.cls)).slice(-10).reverse().map(a=>({d:a.date||"",t:a.text}))}}
+const sigOf=t=>{let h=5381;for(let i=0;i<t.length;i++)h=(h*33^t.charCodeAt(i))>>>0;return h+"_"+t.length};
+let parSent=null;
+async function parPublish(){
+  if(!parSent){const all=await dbAt("parent")||{};parSent={};for(const k in all)parSent[k]=all[k].sig||""}
+  const want=new Set();
+  for(const s of S.st){const t=!s.left&&parNorm(s.adm,s.name,s.phone);if(!t)continue;const key=await parKeyFor(t);want.add(key);const d=parSnap(s),sig=sigOf(JSON.stringify(d));if(parSent[key]===sig)continue;
+    await dbAt("parent/"+key,"PUT",Object.assign(d,{sig,at:{".sv":"timestamp"}}));parSent[key]=sig}
+  for(const k in parSent)if(!want.has(k)){await dbAt("parent/"+k,"DELETE");delete parSent[k]}}
+async function parLogin(){const v=id=>($(id)||{}).value||"",t=parNorm(v("#pa1"),v("#pa2"),v("#pa3"));if(!t)return T("Enter the admission number, child’s name and your phone number");
+  T("Checking…");try{const key=await parKeyFor(t),r=await fetch(SYNC_DEFAULT.url.replace(/\/+$/,"")+"/schools/"+SYNC_DEFAULT.id+"/parent/"+key+".json",{cache:"no-store"});
+    if(!r.ok||!(await r.json()))return T("Details do not match. Check them or ask the school office");
+    localStorage.setItem("ep_par",key);location.href="parent.html#"+key}catch(e){T("Connect to the internet and try again")}}
 function openRec(m){ui.rec=1;ui.tmp={mode:m,step:1};R()}
 function vRec(){return hero()+`<div class="wrap"><div class="card"><h3>Forgot password</h3><p class="m">Passwords cannot be recovered here.</p><div class="card" style="margin:8px 0"><b>Teachers</b><div class="m">Ask the school administrator for a new password.</div></div><div class="card" style="margin:8px 0"><b>Parents</b><div class="m">Ask the school office to reset your password.</div></div><div class="card" style="margin:8px 0"><b>Administrator</b><div class="m">Contact your Edupulse support.</div></div><button class="btn s" style="margin-top:8px" onclick="ui.rec=0;R()">Back to login</button></div></div>`}
 function logout(){if(tchTid())return tchLogout();ui.sess=null;ui.par=null;ui.pl=0;ui.kmOwner=false;ui.lrole=null;try{sessionStorage.removeItem("os_sess");localStorage.removeItem("os_keep");localStorage.removeItem("os_fb")}catch(e){}R()}
@@ -878,7 +899,7 @@ function stM(c){if(!adm())return;const ad=adm(),names=[...new Set([...S.users.fi
   M(`<div class="ov" onclick="if(event.target===this)cm()"><div class="sheet" style="max-height:90vh;overflow:auto"><h3>Subject teachers, ${esc(c)}</h3><p class="m">Type each teacher’s name. Use the same spelling for the same person so their mean is worked out across all their classes.</p><datalist id="stn">${names.map(n=>`<option value="${esc(n)}">`).join("")}</datalist><div class="mg">${SUBJ.map(x=>`<div><label>${esc(x[1])}</label><input id="st_${x[0]}" list="stn" value="${esc(tOf(x[0],c))}"></div>`).join("")}</div>${ad&&sib?`<label style="display:flex;gap:8px;align-items:center;margin:4px 0 12px"><input type="checkbox" id="st_both" checked style="width:auto;margin:0"> Apply to ${sib} as well</label>`:""}<button class="btn" onclick="saveST('${c}')">Save subject teachers</button><button class="btn s" style="margin-top:8px" onclick="cm()">Cancel</button></div></div>`)}
 function saveST(c){if(!canEdit(c))return;const ad=adm(),both=ad&&sib&&$("#st_both")&&$("#st_both").checked,sib=sibOf(c),T2=both?[c,sib]:[c];
   SUBJ.forEach(x=>{const v=$("#st_"+x[0]).value.trim();T2.forEach(k=>{if(v)S.subjT[x[0]+"|"+k]=v;else delete S.subjT[x[0]+"|"+k]})});LOG("Set subject teachers: "+T2.join(" + "));save();cm();R();T("Subject teachers saved")}
-const APP_VER=47;
+const APP_VER=48;
 const UPDI='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.5-4.2M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.5 4.2M20 20v-4h-4"/></svg>';
 function updM(h){M(`<div class="ov" onclick="if(event.target===this)cm()"><div class="sheet"><h3>App update</h3>${h}<div class="m" style="margin-top:10px">Version ${APP_VER}. Your students, fees and marks stay on this device.</div></div></div>`)}
 async function appCheck(){
@@ -1574,7 +1595,7 @@ function eraseGo(){if(!isOwnerAdm())return T("Only the admin can do this");const
 /* ---------- parent portal: one account per student ---------- */
 const parentStudent=adm=>S.st.find(s=>!s.left&&admN(s.adm)===admN(adm));
 const pOwn=s=>!!(s&&ui.par&&s.id===ui.par&&!s.left);
-function vParLogin(){return `<div class="wrap"><div class="card"><h3>Parents</h3><p>Parent login is not available yet. Please ask the school office for information.</p><button class="btn" onclick="ui.pl=0;R()">Back</button></div></div>`}
+function vParLogin(){return `<div class="wrap"><div class="card"><h3>Parent log in</h3><label for="pa1">Admission number</label><input id="pa1" autocapitalize="characters" autocomplete="off"><label for="pa2">Child’s full name</label><input id="pa2" autocomplete="off"><label for="pa3">Your phone number (the one the school has)</label><input id="pa3" type="tel"><button class="btn" onclick="parLogin()">Log in</button><button class="btn s" style="margin-top:8px" onclick="ui.pl=0;R()">Back</button></div></div>`}
 function vParLoginOld(){ui.lt="res";return vLogin()}
 function vParent(){const s=S.st.find(x=>x.id===ui.par&&!x.left);if(!s){ui.par=null;return vParLogin()}return `<div class="hd"><div class="logo"><div class="mono">E</div><div><div class="ttl">Edupulse</div></div></div><div style="display:flex;gap:6px;align-items:center"><button class="hm${window.__updReady?" upd":""}" data-upd onclick="appCheck()" aria-label="Check for updates" title="Update app">${UPDI}</button><button class="btn g sm" style="width:auto" onclick="parPinM()">Password</button><button class="btn g sm" style="width:auto" onclick="ui.par=null;cm();R()">Log out</button></div></div><div class="wrap"><h2 class="sec">My child's portal</h2>${pKid(s)}</div>`}
 function parPinM(){const s=S.st.find(x=>x.id===ui.par);if(!s)return;M(`<div class="ov" onclick="if(event.target===this)cm()"><div class="sheet"><h3>Change password</h3><label>Current password</label><input id="pp0" type="password" autocomplete="current-password"><label>New password (at least 6 characters)</label><input id="pp1" type="password" autocomplete="new-password"><label>Confirm new password</label><input id="pp2" type="password" autocomplete="new-password"><button class="btn" onclick="parPinSave()">Save password</button><button class="btn s" style="margin-top:8px" onclick="cm()">Cancel</button></div></div>`)}
@@ -2638,7 +2659,7 @@ async function syncNow(o){o=o||{};
     else if(!v2){syPill("wait");return}
     else if(!joined)await syJoin();
     else await syDelta();
-    if(tchTid())await paySend();else if(syAdminHere()){await payImport();await parOff()}
+    if(tchTid())await paySend();else if(syAdminHere()){await payImport();await parPublish()}
     syLast=new Date();syPill("ok")}
   catch(e){syPill(navigator.onLine?"err":"off",e.message)}
   finally{syBusy=0;if(CLASH.length){clashDrain();try{R()}catch(e){}}if(syAgain){syAgain=0;setTimeout(()=>syncNow({}),600)}}}
