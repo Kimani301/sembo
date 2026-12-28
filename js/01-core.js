@@ -182,11 +182,11 @@ async function fbAuth(kind,email,password){
   const r=await fetch("https://identitytoolkit.googleapis.com/v1/accounts:"+kind+"?key="+FB_KEY,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password,returnSecureToken:true})});
   const d=await r.json();if(!r.ok)throw new Error((d.error&&d.error.message)||"Sign-in failed");
   return{uid:d.localId,id:d.idToken,ref:d.refreshToken,exp:Date.now()+(+d.expiresIn-60)*1000,email}}
-async function dbAt(path,method,body){const tk=await fbIdToken();
-  const r=await fetch(SYNC_DEFAULT.url.replace(/\/+$/,"")+"/schools/"+SYNC_DEFAULT.id+"/"+path+".json?auth="+encodeURIComponent(tk),{method:method||"GET",body:body===undefined?undefined:JSON.stringify(body)});
+async function dbAt(path,method,body,q){const tk=await fbIdToken();
+  const r=await fetch(SYNC_DEFAULT.url.replace(/\/+$/,"")+"/schools/"+SYNC_DEFAULT.id+"/"+path+".json?auth="+encodeURIComponent(tk)+(q?"&"+q:""),{method:method||"GET",body:body===undefined?undefined:JSON.stringify(body)});
   if(!r.ok)throw new Error(r.status===401||r.status===403?"DENIED":"Database error "+r.status);return r.json()}
 const tchTid=()=>(fbTok()||{}).tid;
-const isSecTok=()=>((U(tchTid())||{}).role==="secretary");
+const isSecTok=()=>!!(fbTok()||{}).sec;
 const tchMay=u=>isSecTok()?(/^(a\|(announcements|log)\||v\|log$)/.test(u)||(u.startsWith("a|fp|")&&!uBase.has(u)&&uCur.has(u))):/^(o\|(res|attendance|cdone)\||a\|(announcements|log)\||v\|log$)/.test(u); /* must match database.rules.json */
 async function loginTeacher(){
   const v=id=>String(($(id)||{}).value||""),email=v("#em").trim().toLowerCase(),pw=v("#pw"),code=v("#cd").replace(/[\s-]/g,"").toUpperCase(),first=!!ui.tn;
@@ -199,7 +199,7 @@ async function loginTeacher(){
     if(!m){if(!first){localStorage.removeItem("os_fb");return T("No access yet. Tap ‘First time’ and enter your code")}
       const inv=await dbAt("invites/"+code);if(!inv||inv.used)throw new Error("CODE");
       m={tid:inv.tid,code};await dbAt("","PATCH",{["members/"+t.uid]:m,["invites/"+code+"/used"]:t.uid})}
-    t.tid=m.tid;fbKeep(t);await syncNow({});const u=U(m.tid);
+    t.tid=m.tid;t.tv=1;fbKeep(t);t.sec=(await dbAt("secId"))===m.tid;fbKeep(t);await syncNow({});const u=U(m.tid);
     if(!u||u.suspended){localStorage.removeItem("os_fb");return T("Could not load your profile. Ask the admin to open the app online, then try again")}
     ui.tn=0;startSess(u);R();T("Welcome, "+u.name)}
   catch(e){localStorage.removeItem("os_fb");T(e.message==="CODE"||e.message==="DENIED"?"That code is wrong or already used":/INVALID|EMAIL_EXISTS/.test(e.message)?"Wrong email or password":e instanceof TypeError?"Connect to the internet and try again":e.message)}
@@ -215,12 +215,32 @@ async function tchLogout(){
 /* ---------- class teacher payments: add-only inbox, imported by the admin's phone ---------- */
 const clsKey=c=>String(c||"").replace(/[.#$\[\]\/]/g,"_");
 const baseRow=u=>{const v=uBase.get(u);return v===undefined?null:JSON.parse(v)};
-async function paySend(){ /* teacher: the phone's own unsynced payments are the queue, so this works after being offline */
-  const tid=tchTid(),me_=U(tid);if(!me_||!me_.cls)return;const c=clsKey(me_.cls),mine=new Map(S.st.filter(s=>s.cls===me_.cls).map(s=>[s.id,s])),out={};
-  (S.fp||[]).forEach(x=>{if(mine.has(x.sid)&&!uBase.has("a|fp|"+ke(x.id)))out[x.id]={k:"fee",sid:x.sid,a:x.a,y:x.y,term:x.t,d:x.d||"",m:x.m||"",ref:x.ref||"",rn:x.rn||""}});
-  mine.forEach(s=>{const b=(baseRow("a|st|"+ke(s.id))||{}).pays||{};for(const w in s.pays)if(s.pays[w]>(b[w]||0))out["r_"+s.id+"_"+w+"_"+s.pays[w]]={k:"rem",sid:s.id,w:+w,a:s.pays[w]}});
-  if(!Object.keys(out).length)return;const have=await dbAt("inbox/"+c)||{};
-  for(const id in out)if(!have[id])await dbAt("inbox/"+c+"/"+id,"PUT",Object.assign(out[id],{tid,at:{".sv":"timestamp"}}))}
+async function paySend(){ /* teacher: send new payments, then show the published figures for own class */
+  const tid=tchTid(),t=U(tid);if(!t||!t.cls){S.fp=[];S.st.forEach(x=>x.pays={});save();return}
+  const c=clsKey(t.cls),mine=new Map(S.st.filter(x=>x.cls===t.cls).map(x=>[x.id,x])),tf=await dbAt("tfee/"+c);if(!tf)return;
+  const fp=tf.fp||{},pays=tf.pays||{},have=await dbAt("inbox/"+c)||{},out={},paid=(id,w)=>Number((pays[id]||{})[w])||0;
+  (S.fp||[]).forEach(x=>{if(mine.has(x.sid)&&!fp[x.id])out[x.id]={k:"fee",sid:x.sid,a:x.a,y:x.y,term:x.t,d:x.d||"",m:x.m||"",ref:x.ref||"",rn:x.rn||""}});
+  mine.forEach(x=>{for(const w in x.pays||{})if(x.pays[w]>paid(x.id,w)){const id="r_"+x.id+"_"+w+"_"+x.pays[w];
+    if(have[id]&&have[id].at<tf.at)x.pays[w]=paid(x.id,w); /* the admin has since corrected it */ else out[id]={k:"rem",sid:x.id,w:+w,a:x.pays[w]}}});
+  for(const id in out)if(!have[id])await dbAt("inbox/"+c+"/"+id,"PUT",Object.assign(out[id],{tid,at:{".sv":"timestamp"}}));
+  S.st.forEach(x=>{if(x.cls!==t.cls){x.pays={};return}x.pays=x.pays||{};const p=pays[x.id]||{};for(const w in p)if(p[w]>(x.pays[w]||0))x.pays[w]=p[w]});
+  S.fp=Object.values(fp).concat((S.fp||[]).filter(x=>mine.has(x.sid)&&!fp[x.id]));save();syRender(true)}
+const HIDE=/^(a\|(fp|receipts)\||[oav]\|(bkl|inDone|ownerControl|km)\b)/,teachKey=u=>/^(o\|(res|attendance|cdone)\||a\|(announcements|log)\||v\|log$)/.test(u);
+function strip(u,v){const drop=u.startsWith("a|st|")?["pays","phone","phone2","parent","parentPhone","pph","plink","linkSent"]:u.startsWith("a|users|")?["ph","pass"]:null;
+  if(!drop||!v)return v;const o=JSON.parse(v);drop.forEach(k=>delete o[k]);return JSON.stringify(o)}
+let feeSig="";
+async function mirror(){ /* admin: keep the teachers' copy up to date and bring their marks and attendance back */
+  const cur=JSON.parse(localStorage.getItem("os_mir")||'{"u":0,"w":0}'),q=c=>c?'orderBy="t"&startAt='+c:"";
+  const A=await dbAt("units","GET",undefined,q(cur.u))||{},B=await dbAt("tunits","GET",undefined,q(cur.w))||{},up={},down={};
+  for(const k of new Set([...Object.keys(A),...Object.keys(B)])){if(HIDE.test(k))continue;
+    const a=A[k]||(cur.u?await dbAt("units/"+encodeURIComponent(k)):null),b=B[k]||(cur.w?await dbAt("tunits/"+encodeURIComponent(k)):null);
+    if(teachKey(k)&&b&&b.s===undefined&&(!a||b.t>=a.t)){if(!a||a.v!==b.v||!!a.d!==!!b.d){const x=scrubRec(k,b);up[k]={v:x.v||"",t:{".sv":"timestamp"}};if(x.d)up[k].d=1}}
+    else if(a&&(!b||b.s!==a.t)){down[k]={v:a.d?"":strip(k,a.v),s:a.t,t:{".sv":"timestamp"}};if(a.d)down[k].d=1}}
+  for(const [node,set] of [["units",up],["tunits",down]]){const K=Object.keys(set);for(let i=0;i<K.length;i+=200)await dbAt(node,"PATCH",Object.fromEntries(K.slice(i,i+200).map(k=>[k,set[k]])))}
+  for(const k in A)cur.u=Math.max(cur.u,A[k].t||0);for(const k in B)cur.w=Math.max(cur.w,B[k].t||0);localStorage.setItem("os_mir",JSON.stringify(cur));
+  const fee={};CL.forEach(c=>{const o={pays:{},fp:{}};S.st.filter(x=>x.cls===c).forEach(x=>{o.pays[x.id]=x.pays||{};(S.fp||[]).filter(f=>f.sid===x.id).forEach(f=>o.fp[f.id]=f)});fee[clsKey(c)]=o});
+  const sig=sigOf(JSON.stringify(fee));if(sig!==feeSig){for(const c in fee)fee[c].at={".sv":"timestamp"};await dbAt("tfee","PUT",fee);feeSig=sig}
+  if(Object.keys(up).length){syAgain=1}}
 let clsSent="";
 async function payImport(){ /* admin: publish who teaches which class, then bring in new payments */
   const map={};S.users.forEach(u=>{if(u.role==="teacher"&&u.cls&&!u.suspended)map[u.id]=clsKey(u.cls)});
@@ -899,7 +919,7 @@ function stM(c){if(!adm())return;const ad=adm(),names=[...new Set([...S.users.fi
   M(`<div class="ov" onclick="if(event.target===this)cm()"><div class="sheet" style="max-height:90vh;overflow:auto"><h3>Subject teachers, ${esc(c)}</h3><p class="m">Type each teacher’s name. Use the same spelling for the same person so their mean is worked out across all their classes.</p><datalist id="stn">${names.map(n=>`<option value="${esc(n)}">`).join("")}</datalist><div class="mg">${SUBJ.map(x=>`<div><label>${esc(x[1])}</label><input id="st_${x[0]}" list="stn" value="${esc(tOf(x[0],c))}"></div>`).join("")}</div>${ad&&sib?`<label style="display:flex;gap:8px;align-items:center;margin:4px 0 12px"><input type="checkbox" id="st_both" checked style="width:auto;margin:0"> Apply to ${sib} as well</label>`:""}<button class="btn" onclick="saveST('${c}')">Save subject teachers</button><button class="btn s" style="margin-top:8px" onclick="cm()">Cancel</button></div></div>`)}
 function saveST(c){if(!canEdit(c))return;const ad=adm(),both=ad&&sib&&$("#st_both")&&$("#st_both").checked,sib=sibOf(c),T2=both?[c,sib]:[c];
   SUBJ.forEach(x=>{const v=$("#st_"+x[0]).value.trim();T2.forEach(k=>{if(v)S.subjT[x[0]+"|"+k]=v;else delete S.subjT[x[0]+"|"+k]})});LOG("Set subject teachers: "+T2.join(" + "));save();cm();R();T("Subject teachers saved")}
-const APP_VER=49;
+const APP_VER=51;
 const UPDI='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.5-4.2M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.5 4.2M20 20v-4h-4"/></svg>';
 function updM(h){M(`<div class="ov" onclick="if(event.target===this)cm()"><div class="sheet"><h3>App update</h3>${h}<div class="m" style="margin-top:10px">Version ${APP_VER}. Your students, fees and marks stay on this device.</div></div></div>`)}
 async function appCheck(){
@@ -2544,9 +2564,10 @@ function merge3(b,l,r){
 const SWAP={"<":"‹",">":"›",'"':"”","'":"’","`":"’","\\":"/"};
 const scrubVal=v=>typeof v==="string"?v.replace(/[<>"'`\\]/g,c=>SWAP[c]):Array.isArray(v)?v.map(scrubVal):v&&typeof v==="object"?Object.fromEntries(Object.entries(v).map(([k,x])=>[scrubVal(k),scrubVal(x)])):v;
 function scrubRec(u,x){if(!x||x.d||!/^(o\|(res|attendance|cdone)\||a\|(announcements|log|fp)\||v\|log$)/.test(u))return x;try{return Object.assign({},x,{v:JSON.stringify(scrubVal(JSON.parse(x.v)))})}catch(e){return Object.assign({},x,{d:1,v:""})}}
-function scrubUnits(path,d){if(!d)return d;if(path.startsWith("units/"))return scrubRec(decodeURIComponent(path.slice(6)),d);
+function scrubUnits(path,d){if(!d)return d;if(path.includes("/"))return scrubRec(decodeURIComponent(path.slice(path.indexOf("/")+1)),d);
   const out={};for(const u in d)if(!/[<>"`]/.test(u))out[u]=scrubRec(u,d[u]);return out}
-async function fb(path,o){o=o||{};const c=syCfg();if(!c)throw new Error("Not connected");
+async function fb(path,o){
+  if(tchTid()&&!isSecTok())path=path.replace(/^units/,"tunits");o=o||{};const c=syCfg();if(!c)throw new Error("Not connected");
   const url=c.url.replace(/\/+$/,"")+"/schools/"+encodeURIComponent(c.id)+"/"+path+".json"+(o.q?"?"+o.q:"");
   const tok=c.url===SYNC_DEFAULT.url?await fbIdToken():"";
   const run=async(h)=>fetch(tok?url+(o.q?"&":"?")+"auth="+encodeURIComponent(tok):url,{method:o.method||"GET",headers:h,body:o.body!==undefined?JSON.stringify(o.body):undefined,cache:"no-store"});
@@ -2556,7 +2577,7 @@ async function fb(path,o){o=o||{};const c=syCfg();if(!c)throw new Error("Not con
   if(r.status===412)return{conflict:true};
   if(r.status===401||r.status===403)throw new Error("Database rules block access");
   if(!r.ok)throw new Error("Server error "+r.status);
-  let data=await r.json();if((!o.method||o.method==="GET")&&/^units(\/|$)/.test(path))data=scrubUnits(path,data);
+  let data=await r.json();if((!o.method||o.method==="GET")&&/^t?units(\/|$)/.test(path))data=scrubUnits(path,data);
   return{data,etag:r.headers.get("ETag")}}
 function syLocal(){const o={};Object.keys(S).forEach(k=>{if(S[k]!==undefined)o[k]=ser(S[k])});return o}
 function syReplaceS(obj){Object.keys(S).forEach(k=>delete S[k]);Object.assign(S,obj)}
@@ -2652,14 +2673,14 @@ async function syDelta(){let r;syDelta.n=((syDelta.n||0)+1)%10;const q=lastT?{q:
 async function syncNow(o){o=o||{};
   if(!dbReady||!S)return;if(!syCfg()){syPill("none");return}if(syBusy){syAgain=1;return}if(!navigator.onLine){syPill("off");return}
   syBusy=1;syPill("busy");
-  try{const k0=JSON.stringify(S.km);syKm();if(JSON.stringify(S.km)!==k0)fdirty=1;flush();if(tchTid()&&(await dbAt("members/"+fbTok().uid))===null){await wipeLocal(+localStorage.getItem("ep_wiped")||0);location.reload();return}
+  try{const k0=JSON.stringify(S.km);syKm();if(JSON.stringify(S.km)!==k0)fdirty=1;flush();if(tchTid()&&(!fbTok().tv||(await dbAt("members/"+fbTok().uid))===null)){await wipeLocal(+localStorage.getItem("ep_wiped")||0);location.reload();return}
     const meta=(await fb("meta")).data,v2=!!(meta&&meta.v2);
     if(meta&&meta.wiped>+(localStorage.getItem("ep_wiped")||0)){await wipeLocal(meta.wiped);location.reload();return}
     if(o.master||(!v2&&syAdminHere()))await syMaster2(!!o.master);
     else if(!v2){syPill("wait");return}
     else if(!joined)await syJoin();
     else await syDelta();
-    if(tchTid())await paySend();else if(syAdminHere()){await payImport();await parPublish()}
+    if(tchTid())await paySend();else if(syAdminHere()){await payImport();await parPublish();await mirror()}
     syLast=new Date();syPill("ok")}
   catch(e){syPill(navigator.onLine?"err":"off",e.message)}
   finally{syBusy=0;if(CLASH.length){clashDrain();try{R()}catch(e){}}if(syAgain){syAgain=0;setTimeout(()=>syncNow({}),600)}}}
