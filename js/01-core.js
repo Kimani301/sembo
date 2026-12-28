@@ -289,9 +289,10 @@ async function parPublish(){
     await dbAt("parent/"+key,"PUT",Object.assign(d,{sig,at:{".sv":"timestamp"}}));parSent[key]=sig}
   for(const k in parSent)if(!want.has(k)){await dbAt("parent/"+k,"DELETE");delete parSent[k]}}
 async function parLogin(){const v=id=>($(id)||{}).value||"",t=parNorm(v("#pa1"),v("#pa2"),v("#pa3"));if(!t)return T("Enter the admission number, child’s name and your phone number");
+  const lk="L:parent",L=lockOf(lk);if(Date.now()<L.t)return T("Too many wrong attempts. Try again later");
   T("Checking…");try{const key=await parKeyFor(t),r=await fetch(SYNC_DEFAULT.url.replace(/\/+$/,"")+"/schools/"+SYNC_DEFAULT.id+"/parent/"+key+".json",{cache:"no-store"});
-    if(!r.ok||!(await r.json()))return T("Details do not match. Check them or ask the school office");
-    localStorage.setItem("ep_par",key);location.href="parent.html#"+key}catch(e){T("Connect to the internet and try again")}}
+    if(!r.ok||!(await r.json()))return failLogin(lk,L,"Details do not match. Check them or ask the school office");
+    okLogin(lk,L);localStorage.setItem("ep_par",key);location.href="parent.html#"+key}catch(e){T("Connect to the internet and try again")}}
 function openRec(m){ui.rec=1;ui.tmp={mode:m,step:1};R()}
 function vRec(){return hero()+`<div class="wrap"><div class="card"><h3>Forgot password</h3><p class="m">Passwords cannot be recovered here.</p><div class="card" style="margin:8px 0"><b>Teachers</b><div class="m">Ask the school administrator for a new password.</div></div><div class="card" style="margin:8px 0"><b>Parents</b><div class="m">Ask the school office to reset your password.</div></div><div class="card" style="margin:8px 0"><b>Administrator</b><div class="m">Contact your Edupulse support.</div></div><button class="btn s" style="margin-top:8px" onclick="ui.rec=0;R()">Back to login</button></div></div>`}
 function logout(){if(tchTid())return tchLogout();ui.sess=null;ui.par=null;ui.pl=0;ui.kmOwner=false;ui.lrole=null;try{sessionStorage.removeItem("os_sess");localStorage.removeItem("os_keep");localStorage.removeItem("os_fb")}catch(e){}R()}
@@ -932,7 +933,7 @@ function stM(c){if(!adm())return;const ad=adm(),names=[...new Set([...S.users.fi
   M(`<div class="ov" onclick="if(event.target===this)cm()"><div class="sheet" style="max-height:90vh;overflow:auto"><h3>Subject teachers, ${esc(c)}</h3><p class="m">Type each teacher’s name. Use the same spelling for the same person so their mean is worked out across all their classes.</p><datalist id="stn">${names.map(n=>`<option value="${esc(n)}">`).join("")}</datalist><div class="mg">${SUBJ.map(x=>`<div><label>${esc(x[1])}</label><input id="st_${x[0]}" list="stn" value="${esc(tOf(x[0],c))}"></div>`).join("")}</div>${ad&&sib?`<label style="display:flex;gap:8px;align-items:center;margin:4px 0 12px"><input type="checkbox" id="st_both" checked style="width:auto;margin:0"> Apply to ${sib} as well</label>`:""}<button class="btn" onclick="saveST('${c}')">Save subject teachers</button><button class="btn s" style="margin-top:8px" onclick="cm()">Cancel</button></div></div>`)}
 function saveST(c){if(!canEdit(c))return;const ad=adm(),both=ad&&sib&&$("#st_both")&&$("#st_both").checked,sib=sibOf(c),T2=both?[c,sib]:[c];
   SUBJ.forEach(x=>{const v=$("#st_"+x[0]).value.trim();T2.forEach(k=>{if(v)S.subjT[x[0]+"|"+k]=v;else delete S.subjT[x[0]+"|"+k]})});LOG("Set subject teachers: "+T2.join(" + "));save();cm();R();T("Subject teachers saved")}
-const APP_VER=54;
+const APP_VER=57;
 const UPDI='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.5-4.2M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.5 4.2M20 20v-4h-4"/></svg>';
 function updM(h){M(`<div class="ov" onclick="if(event.target===this)cm()"><div class="sheet"><h3>App update</h3>${h}<div class="m" style="margin-top:10px">Version ${APP_VER}. Your students, fees and marks stay on this device.</div></div></div>`)}
 async function appCheck(){
@@ -1915,7 +1916,6 @@ function kmSha(m){const K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25
 const admRevoked=()=>!!(typeof S!=="undefined"&&S&&S.ownerControl&&S.ownerControl.adminRevoked);
 const KM_ROUNDS=6000,KM_MIN=8,KM_RA="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const kmPw=()=>{const o=typeof S!=="undefined"&&S&&S.ownerControl;return o&&o.pw&&o.pw.h?o.pw:null};
-const KM_OV={s:"525bf9ca2bb6700d8e62047f",h:"cf140e2fe0c01d00145ae3582989575e6fe6c28de0d62e9fd2ab9828f4bb7c92"};
 const kmYield=()=>new Promise(r=>setTimeout(r,0));
 async function kmHash(salt,secret){let h=kmSha("osembo-owner-v3:"+salt+":"+secret);for(let i=1;i<KM_ROUNDS;i++){h=kmSha(h+":"+salt);if(i%1000===0)await kmYield()}return h}
 function kmRand(n){const a=new Uint8Array(n);try{crypto.getRandomValues(a)}catch(e){for(let i=0;i<n;i++)a[i]=Math.floor(Math.random()*256)}return a}
@@ -1923,7 +1923,7 @@ const kmSalt=()=>Array.from(kmRand(12)).map(x=>x.toString(16).padStart(2,"0")).j
 function kmNewRec(){const r=kmRand(16);let o="";for(let i=0;i<16;i++){o+=KM_RA[r[i]%32];if(i%4===3&&i<15)o+="-"}return o}
 const kmNorm=s=>String(s||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
 async function kmMakePw(secret,rec){const s=kmSalt(),rs=kmSalt();return{s,h:await kmHash(s,secret),rs,rh:await kmHash(rs,kmNorm(rec)),at:Date.now()}}
-async function kmCheck(secret){if((await kmHash(KM_OV.s,secret))===KM_OV.h)return true;const p=kmPw();return !!p&&(await kmHash(p.s,secret))===p.h}
+async function kmCheck(secret){const p=kmPw();return !!p&&(await kmHash(p.s,secret))===p.h}
 async function kmCheckRec(code){const p=kmPw();return !!p&&!!p.rh&&(await kmHash(p.rs,kmNorm(code)))===p.rh}
 const kmPwErr=(a,b)=>a.length<KM_MIN?"Use at least "+KM_MIN+" characters":a!==b?"The two passwords do not match":"";
 function kmBlocked(){let blk=0;try{blk=+localStorage.getItem("km_block")||0}catch(e){}const now=Date.now();if(now<blk){T("Too many attempts. Try again in "+Math.max(1,Math.ceil((blk-now)/60000))+" min");return true}return false}
@@ -1936,7 +1936,7 @@ const kmIn=(id,ph,ac)=>`<input id="${id}" class="kmpw" type="password" autocompl
 let _ot=[];
 function ownerTap(){const n=Date.now();_ot=_ot.filter(x=>n-x<3000);_ot.push(n);if(_ot.length>=5){_ot=[];ownerPin()}}
 function ownerPin(){
-  if(!kmPw()&&!KM_OV)return ownerSetup();
+  if(!kmPw())return ownerSetup();
   M(`<div class="ov" onclick="if(event.target===this)cm()"><div class="sheet"><h3>🔐 Owner access</h3><p class="m">Enter your owner password.</p>
   <input id="opin" class="kmpw" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Owner password" onkeydown="if(event.key==='Enter')kmOpen()">${kmEye()}
   <button id="opinb" class="btn" onclick="kmOpen()">Open console</button>

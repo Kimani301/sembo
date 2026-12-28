@@ -213,7 +213,11 @@ ${r.length?"Extra detail:\n"+r.map(e=>"- "+e[1]+": "+e[2].replace(/\n/g," ")).jo
 FORMAT (always organised): start with one short sentence that answers directly. For "how do I..." questions give numbered steps, one action per step, starting with a verb, with the **bold** app labels. For explanations use short bold headings or 3-6 bullets, each starting with a **bold key term**. End with a one-line **Tip:** when useful. Leave a blank line between parts. Plain markdown only: no tables, no code blocks unless asked for code. For app navigation you may end with at most two buttons written as [[go:KEY|Label]] where KEY is one of: ${Object.keys(ROUTES).join(", ")}.`}
 function liveUpd(gen,t){if(gen!==G)return;t=t.replace(/\[\[go:[^\]]*$/,"");if(!live){live={r:"a",t:t,at:Date.now()};chat.push(live);render()}else live.t=t;if(!liveUpd.f){liveUpd.f=requestAnimationFrame(()=>{liveUpd.f=0;if(!live)return;const bs=document.querySelectorAll("#aoM .aoB"),b=bs[bs.length-1];if(b){b.innerHTML=md(live.t);const M=$$("aoM");M.scrollTop=M.scrollHeight}})}}
 async function ask(q,gen){const ep=EP(),key=AKEY();
-const msgs=chat.slice(-16).map(c=>({role:c.r==="u"?"user":"assistant",content:c.priv?"(School records or a task were handled on the device.)":c.t.replace(/\[\[go:[^\]]*\]\]/g,"").slice(0,1500)}));
+/* nothing that identifies a person leaves the device */
+function redact(t){const o=String(t).replace(/(\+?254|\b0)[17]\d{2}[\s-]?\d{3}[\s-]?\d{3}\b/g,"[phone]").replace(/[\w.+-]+@[\w-]+\.[\w.]+/g,"[email]");
+  const names=new Set(),adm=new Set();try{S.st.concat(S.users).forEach(x=>{String(x.name||"").toLowerCase().split(/[^\p{L}']+/u).forEach(w=>w.length>2&&!/^(admin|teacher|secretary|the|and)$/.test(w)&&names.add(w));if(x.adm)adm.add(String(x.adm).toLowerCase())})}catch(e){}
+  return o.replace(/[\p{L}\p{N}']+/gu,w=>{const k=w.toLowerCase().replace(/'s$/,"");return adm.has(k)?"[adm]":names.has(k)?"[name]":w})}
+const msgs=chat.slice(-16).map(c=>({role:c.r==="u"?"user":"assistant",content:c.priv?"(School records or a task were handled on the device.)":redact(c.t.replace(/\[\[go:[^\]]*\]\]/g,"")).slice(0,1500)}));
 ask.err="";const ctl=new AbortController();let to=setTimeout(()=>ctl.abort(),20000),got="";
 try{
 let url,hd={"Content-Type":"application/json"},body;
