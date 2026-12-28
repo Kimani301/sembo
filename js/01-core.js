@@ -229,12 +229,25 @@ const HIDE=/^(a\|(fp|receipts)\||[oav]\|(bkl|inDone|ownerControl|km)\b)/,teachKe
 function strip(u,v){const drop=u.startsWith("a|st|")?["pays","phone","phone2","parent","parentPhone","pph","plink","linkSent"]:u.startsWith("a|users|")?["ph","pass"]:null;
   if(!drop||!v)return v;const o=JSON.parse(v);drop.forEach(k=>delete o[k]);return JSON.stringify(o)}
 let feeSig="";
+/* A teacher's record counts only for their own class (attendance) and own subjects (marks). Returns the record to keep. */
+function gate(k,a,b,tid){const u=tid&&U(tid);if(!u||u.suspended)return null;
+  if(!k.startsWith("o|res|")&&!k.startsWith("o|attendance|"))return b;
+  if(b.d)return null;let nw,old;try{nw=JSON.parse(b.v);old=a&&!a.d?JSON.parse(a.v):{}}catch(e){return null}
+  const clsOf=id=>(S.st.find(x=>String(x.id)===id)||{}).cls,parts=decodeURIComponent(k.slice(k.indexOf("|",2)+1)).split("|");
+  if(k.startsWith("o|attendance|"))return u.cls&&parts[1]===u.cls&&Object.keys(nw).every(x=>x.split("|")[0]===parts[0]&&clsOf(x.slice(x.indexOf("|")+1))===u.cls)?b:null;
+  const cls=clsOf(parts[3]),key=parts.join("|");if(!cls||u.marks===false)return null;
+  const O=old[key]||{},N=nw[key]||{},M=Object.assign({},O);let took=0;
+  SUBJ.forEach(([sj])=>{if(!tOf(sj,cls)||tk(tOf(sj,cls))!==tk(u.name)||N[sj]===O[sj])return;
+    if(N[sj]===undefined)delete M[sj];else if(typeof N[sj]==="number"&&N[sj]>=0&&N[sj]<=100)M[sj]=N[sj];else return;took++});
+  return took?{v:JSON.stringify({[key]:M})}:null}
 async function mirror(){ /* admin: keep the teachers' copy up to date and bring their marks and attendance back */
   const cur=JSON.parse(localStorage.getItem("os_mir")||'{"u":0,"w":0}'),q=c=>c?'orderBy="t"&startAt='+c:"";
-  const A=await dbAt("units","GET",undefined,q(cur.u))||{},B=await dbAt("tunits","GET",undefined,q(cur.w))||{},up={},down={};
+  const A=await dbAt("units","GET",undefined,q(cur.u))||{},B=await dbAt("tunits","GET",undefined,q(cur.w))||{},up={},down={};let who=null;
   for(const k of new Set([...Object.keys(A),...Object.keys(B)])){if(HIDE.test(k))continue;
     const a=A[k]||(cur.u?await dbAt("units/"+encodeURIComponent(k)):null),b=B[k]||(cur.w?await dbAt("tunits/"+encodeURIComponent(k)):null);
-    if(teachKey(k)&&b&&b.s===undefined&&(!a||b.t>=a.t)){if(!a||a.v!==b.v||!!a.d!==!!b.d){const x=scrubRec(k,b);up[k]={v:x.v||"",t:{".sv":"timestamp"}};if(x.d)up[k].d=1}}
+    if(teachKey(k)&&b&&b.s===undefined&&(!a||b.t>=a.t)){if(!a||a.v!==b.v||!!a.d!==!!b.d){who=who||await dbAt("members")||{};const ok=gate(k,a,b,(who[b.by]||{}).tid);
+      if(ok){const x=scrubRec(k,ok);up[k]={v:x.v||"",t:{".sv":"timestamp"}};if(x.d)up[k].d=1}
+      else{down[k]={v:a&&!a.d?strip(k,a.v):"",s:a?a.t:0,t:{".sv":"timestamp"}};if(!a||a.d)down[k].d=1;LOG("Refused a change outside a teacher’s class or subjects: "+decodeURIComponent(k))}}}
     else if(a&&(!b||b.s!==a.t)){down[k]={v:a.d?"":strip(k,a.v),s:a.t,t:{".sv":"timestamp"}};if(a.d)down[k].d=1}}
   for(const [node,set] of [["units",up],["tunits",down]]){const K=Object.keys(set);for(let i=0;i<K.length;i+=200)await dbAt(node,"PATCH",Object.fromEntries(K.slice(i,i+200).map(k=>[k,set[k]])))}
   for(const k in A)cur.u=Math.max(cur.u,A[k].t||0);for(const k in B)cur.w=Math.max(cur.w,B[k].t||0);localStorage.setItem("os_mir",JSON.stringify(cur));
@@ -919,7 +932,7 @@ function stM(c){if(!adm())return;const ad=adm(),names=[...new Set([...S.users.fi
   M(`<div class="ov" onclick="if(event.target===this)cm()"><div class="sheet" style="max-height:90vh;overflow:auto"><h3>Subject teachers, ${esc(c)}</h3><p class="m">Type each teacher’s name. Use the same spelling for the same person so their mean is worked out across all their classes.</p><datalist id="stn">${names.map(n=>`<option value="${esc(n)}">`).join("")}</datalist><div class="mg">${SUBJ.map(x=>`<div><label>${esc(x[1])}</label><input id="st_${x[0]}" list="stn" value="${esc(tOf(x[0],c))}"></div>`).join("")}</div>${ad&&sib?`<label style="display:flex;gap:8px;align-items:center;margin:4px 0 12px"><input type="checkbox" id="st_both" checked style="width:auto;margin:0"> Apply to ${sib} as well</label>`:""}<button class="btn" onclick="saveST('${c}')">Save subject teachers</button><button class="btn s" style="margin-top:8px" onclick="cm()">Cancel</button></div></div>`)}
 function saveST(c){if(!canEdit(c))return;const ad=adm(),both=ad&&sib&&$("#st_both")&&$("#st_both").checked,sib=sibOf(c),T2=both?[c,sib]:[c];
   SUBJ.forEach(x=>{const v=$("#st_"+x[0]).value.trim();T2.forEach(k=>{if(v)S.subjT[x[0]+"|"+k]=v;else delete S.subjT[x[0]+"|"+k]})});LOG("Set subject teachers: "+T2.join(" + "));save();cm();R();T("Subject teachers saved")}
-const APP_VER=51;
+const APP_VER=54;
 const UPDI='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.5-4.2M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.5 4.2M20 20v-4h-4"/></svg>';
 function updM(h){M(`<div class="ov" onclick="if(event.target===this)cm()"><div class="sheet"><h3>App update</h3>${h}<div class="m" style="margin-top:10px">Version ${APP_VER}. Your students, fees and marks stay on this device.</div></div></div>`)}
 async function appCheck(){
@@ -2567,7 +2580,9 @@ function scrubRec(u,x){if(!x||x.d||!/^(o\|(res|attendance|cdone)\||a\|(announcem
 function scrubUnits(path,d){if(!d)return d;if(path.includes("/"))return scrubRec(decodeURIComponent(path.slice(path.indexOf("/")+1)),d);
   const out={};for(const u in d)if(!/[<>"`]/.test(u))out[u]=scrubRec(u,d[u]);return out}
 async function fb(path,o){
-  if(tchTid()&&!isSecTok())path=path.replace(/^units/,"tunits");o=o||{};const c=syCfg();if(!c)throw new Error("Not connected");
+  if(tchTid()&&!isSecTok()&&/^units/.test(path)){path=path.replace(/^units/,"tunits");
+    if(o&&o.body&&(o.method==="PUT"||o.method==="PATCH")){const by=fbTok().uid,tag=r=>Object.assign({},r,{by});
+      o=Object.assign({},o,{body:path.includes("/")?tag(o.body):Object.fromEntries(Object.entries(o.body).map(([k,r])=>[k,tag(r)]))})}}o=o||{};const c=syCfg();if(!c)throw new Error("Not connected");
   const url=c.url.replace(/\/+$/,"")+"/schools/"+encodeURIComponent(c.id)+"/"+path+".json"+(o.q?"?"+o.q:"");
   const tok=c.url===SYNC_DEFAULT.url?await fbIdToken():"";
   const run=async(h)=>fetch(tok?url+(o.q?"&":"?")+"auth="+encodeURIComponent(tok):url,{method:o.method||"GET",headers:h,body:o.body!==undefined?JSON.stringify(o.body):undefined,cache:"no-store"});

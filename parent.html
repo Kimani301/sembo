@@ -1,27 +1,43 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
-<title>My child</title><style>body{font:16px system-ui;margin:0;background:#FBF9F4;color:#14243d}main{max-width:520px;margin:auto;padding:14px}section{background:#fff;border:1px solid #e5e0d4;border-radius:12px;padding:14px;margin-bottom:12px}h1{font-size:22px;color:#6d1027}h2{font-size:16px;margin:0 0 8px}p{margin:4px 0}small{color:#697486}</style>
-<p style="text-align:right;margin:8px"><button onclick="out()">Log out</button></p><main id="m">Loading…</main><script>
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex"><meta name="theme-color" content="#6d1027">
+<title>Edupulse Parent</title><link rel="stylesheet" href="css/01-main.css?v=54"><link rel="stylesheet" href="css/02-crimson-editorial-theme.css?v=54"><link rel="stylesheet" href="css/03-welcome-crimson-fix.css?v=54"><link rel="stylesheet" href="css/04-crimson-brand-mark.css?v=54"><link rel="stylesheet" href="css/05-speed.css?v=54"><link rel="stylesheet" href="css/06-layout-v2.css?v=54"><link rel="stylesheet" href="css/07-tabs-fit.css?v=54"><link rel="stylesheet" href="css/08-edu-dash.css?v=54"><link rel="stylesheet" href="css/09-declutter.css?v=54"><link rel="stylesheet" href="css/10-qa-phone.css?v=54"><style>
+#app .tabs{display:grid!important;grid-template-columns:repeat(4,1fr)}
+#app .row{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-top:1px solid #F1DDE0;margin:0}
+#app .amt{font:700 28px Georgia,serif;color:#7E0F22}
+#app iframe{width:100%;height:420px;border:1px solid #F1DDE0;border-radius:10px;background:#fff}
+#app .chips{display:flex;gap:6px;overflow-x:auto;margin-bottom:8px}
+</style>
+<div id="app"><div class="hd"><div class="logo"><div class="mono">E</div><div><div class="ttl">Edupulse</div></div></div><button class="btn g sm" style="width:auto" onclick="out()">Log out</button></div>
+<div class="tabs" id="tabs"></div><div class="wrap" id="m"><div class="card">Loading…</div></div></div><script>
 const DB="https://osembo-734a5-default-rtdb.europe-west1.firebasedatabase.app/schools/gmvtbf6l29ctmuly4o8p052m/parent/";
-const e=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";"),L=o=>Object.values(o||{}),k=n=>"KSh "+Number(n||0).toLocaleString();
-const box=(t,b)=>"<section><h2>"+t+"</h2>"+(b||"<small>Nothing yet</small>")+"</section>";
-async function show(){const m=document.getElementById("m"),key=location.hash.slice(1);
-  if(!/^[A-Za-z0-9]{24}$/.test(key))return location.replace("app.html");
-  let d;try{const r=await fetch(DB+key+".json",{cache:"no-store"});if(!r.ok)throw 0;d=await r.json()}catch(x){return m.textContent="Could not load. Check your internet and try again."}
-  if(!d)return m.innerHTML="These details are no longer active. <button onclick=out()>Log in again</button>";
-  RES=L(d.res);m.innerHTML="<h1>"+e(d.name)+"</h1><p><small>"+e(d.school)+" · "+e(d.cls)+" · "+e(d.adm)+" · updated "+e(new Date(d.at).toLocaleString("en-GB"))+"</small></p>"+
-  box("School fees, "+e(d.term),"<p>Balance: <b>"+k(d.bal)+"</b></p>"+L(d.pays).map(p=>"<p>"+e(p.d)+" · "+k(p.a)+" <small>"+e(p.rn)+"</small></p>").join(""))+
-  box("Remedial","<p>Arrears: <b>"+k(d.arr)+"</b></p>")+
-  box("Results",L(d.res).map((r,i)=>"<p><b>"+e(r.n)+"</b></p><button onclick=\"card("+i+")\">View report card</button> <button onclick=\"card("+i+",1)\">Download PDF</button><div id=\"c"+i+"\"></div>").join(""))+
-  box("Attendance","<p>Days present: "+e((d.att||{}).p||0)+" · absent: "+e((d.att||{}).a||0)+"</p>")+
-  box("Announcements",L(d.ann).map(a=>"<p><small>"+e(a.d)+"</small><br>"+e(a.t)+"</p>").join(""))}
 const CSS=["01-main","02-crimson-editorial-theme","03-welcome-crimson-fix","04-crimson-brand-mark","05-speed","06-layout-v2","07-tabs-fit","08-edu-dash","09-declutter","10-qa-phone"].map(n=>'<link rel="stylesheet" href="'+new URL("css/"+n+".css",location.href).href+'">').join("");
+const $=id=>document.getElementById(id),e=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";"),L=o=>Object.values(o||{}),k=n=>"KSh "+Number(n||0).toLocaleString();
+const box=(t,b)=>'<h2 class="sec">'+t+'</h2><div class="card">'+(b||'<div class="m">Nothing yet</div>')+"</div>";
+const say=t=>$("m").innerHTML='<div class="card">'+t+"</div>";
 let RES=[];
-function card(i,dl){const box=document.getElementById("c"+i),print=f=>{f.contentWindow.focus();f.contentWindow.print()};let f=box.querySelector("iframe");
-  if(f){if(dl)print(f);return}
-  f=document.createElement("iframe");f.sandbox="allow-same-origin allow-modals";f.style.cssText="width:100%;height:70vh;border:1px solid #e5e0d4;margin-top:8px;background:#fff";
-  box.appendChild(f);const z=Math.min(1,f.clientWidth/760);
-  f.onload=()=>{if(dl)setTimeout(()=>print(f),300)};
-  f.srcdoc='<meta charset="utf-8"><title>Report card</title>'+CSS+'<style>body{background:#fff!important;margin:0}#pa{display:block!important}@media screen{#pa{width:760px;zoom:'+z+'}}</style><body class="prc"><div id="pa">'+RES[i].h+'</div>'}
 function out(){localStorage.removeItem("ep_par");location.replace("app.html")}
+const when=r=>{const m=/Term (\d) (\d{4})/.exec(r.n)||[];return (+m[2]||0)*10+(+m[1]||0)};
+function card(i){const f=$("rc");if(!f||!RES[i])return;
+  document.querySelectorAll(".chips button").forEach((b,j)=>b.className="chip"+(j===i?" on":""));
+  const z=Math.min(1,f.clientWidth/760);
+  f.onload=()=>{const fit=()=>{try{f.style.height=Math.ceil(f.contentDocument.getElementById("pa").getBoundingClientRect().height)+4+"px"}catch(x){}};fit();setTimeout(fit,600)};
+  f.srcdoc='<meta charset="utf-8"><title>Report card</title>'+CSS+'<style>html,body{background:#fff!important;margin:0!important;padding:0!important;min-height:0!important;overflow:hidden}#pa{display:block!important}@media screen{#pa{width:760px;zoom:'+z+'}}</style><body class="prc"><div id="pa">'+RES[i].h+'</div>'}
+function download(){const w=$("rc").contentWindow;w.focus();w.print()}
+async function show(){const key=location.hash.slice(1);
+  if(!/^[A-Za-z0-9]{24}$/.test(key))return location.replace("app.html");
+  let d;try{const r=await fetch(DB+key+".json",{cache:"no-store"});if(!r.ok)throw 0;d=await r.json()}catch(x){return say("Could not load. Check your internet and try again.")}
+  if(!d)return say("These details are no longer active. Please log in again.");
+  RES=L(d.res).filter(r=>r.h).sort((a,b)=>when(b)-when(a));D=d;tab(TAB)}
+const TABS=[["report","📄","Report card"],["fees","💰","Fees"],["att","🗓️","Attendance"],["ann","📢","Messages"]];
+let D=null,TAB="report";
+function tab(t){TAB=t;const d=D,who='<h2 class="sec">'+e(d.name)+'</h2><div class="m">'+[d.school,d.cls,d.adm].filter(Boolean).map(e).join(" · ")+"</div>";
+  $("tabs").innerHTML=TABS.map(x=>'<button class="'+(x[0]===t?"on":"")+'" onclick="tab(\''+x[0]+'\')"><span class="ti">'+x[1]+"</span><span>"+x[2]+"</span></button>").join("");
+  let b="";
+  if(t==="report")b=box(RES.length?e(RES[0].n):"Report card",RES.length?(RES.length>1?'<div class="chips">'+RES.map((r,i)=>'<button class="chip" onclick="card('+i+')">'+e(r.n)+"</button>").join("")+"</div>":"")+
+    '<iframe id="rc" title="Report card" sandbox="allow-same-origin allow-modals" scrolling="no"></iframe><button class="btn" style="margin-top:10px" onclick="download()">⬇️ Download report card</button>':'<div class="m">The report card is not ready yet.</div>');
+  if(t==="fees")b=box("Fee balance",'<div class="amt">'+k(d.bal)+'</div><div class="m">'+e(d.term)+"</div>")+box("Remedial arrears",'<div class="amt">'+k(d.arr)+"</div>")+
+    box("Payments",L(d.pays).map(p=>'<div class="row"><span>'+e(p.d)+" "+e(p.rn)+"</span><b>"+k(p.a)+"</b></div>").join(""));
+  if(t==="att")b=box("Attendance",'<div class="row"><span>Days present</span><b>'+e((d.att||{}).p||0)+'</b></div><div class="row"><span>Days absent</span><b>'+e((d.att||{}).a||0)+"</b></div>");
+  if(t==="ann")b=box("Messages",L(d.ann).map(a=>'<div class="row"><span>'+e(a.t)+'<br><small class="m">'+e(a.d)+"</small></span></div>").join(""));
+  $("m").innerHTML=who+b;if(t==="report"&&RES.length)card(0)}
 onhashchange=show;show();
 </script>
