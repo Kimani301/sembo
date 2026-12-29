@@ -495,6 +495,8 @@ function xlsxBook(sheets){const NS='xmlns="http://schemas.openxmlformats.org/spr
   sheets.forEach((s,i)=>files.push({name:`xl/worksheets/sheet${i+1}.xml`,data:xlsxSheet(s)}));return zipStore(files)}
 /* Saves a file reliably: normal browsers use a download link; phone web views (which ignore links) use the share sheet or open the file. */
 function saveBlob(n,b){
+  if(window.EduDevice){const r=new FileReader();r.onload=()=>{try{EduDevice.save(n,r.result.split(",")[1],b.type)}catch(e){}};r.readAsDataURL(b);return T("Saving "+n+"…")}
+
   const wv=/; wv\)|FBAN|FBAV|Instagram|Line\/|MiuiBrowser.*Version\/|Version\/[\d.]+ Chrome\/[\d.]+ Mobile/.test(navigator.userAgent||"")&&!/Chrome\/[\d.]+ Mobile Safari\/[\d.]+$/.test(navigator.userAgent||"");
   const url=URL.createObjectURL(b);
   const viaShare=()=>{try{const f=new File([b],n,{type:b.type});if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:n}).catch(()=>{});return true}}catch(e){}return false};
@@ -933,7 +935,7 @@ function stM(c){if(!adm())return;const ad=adm(),names=[...new Set([...S.users.fi
   M(`<div class="ov" onclick="if(event.target===this)cm()"><div class="sheet" style="max-height:90vh;overflow:auto"><h3>Subject teachers, ${esc(c)}</h3><p class="m">Type each teacher’s name. Use the same spelling for the same person so their mean is worked out across all their classes.</p><datalist id="stn">${names.map(n=>`<option value="${esc(n)}">`).join("")}</datalist><div class="mg">${SUBJ.map(x=>`<div><label>${esc(x[1])}</label><input id="st_${x[0]}" list="stn" value="${esc(tOf(x[0],c))}"></div>`).join("")}</div>${ad&&sib?`<label style="display:flex;gap:8px;align-items:center;margin:4px 0 12px"><input type="checkbox" id="st_both" checked style="width:auto;margin:0"> Apply to ${sib} as well</label>`:""}<button class="btn" onclick="saveST('${c}')">Save subject teachers</button><button class="btn s" style="margin-top:8px" onclick="cm()">Cancel</button></div></div>`)}
 function saveST(c){if(!canEdit(c))return;const ad=adm(),both=ad&&sib&&$("#st_both")&&$("#st_both").checked,sib=sibOf(c),T2=both?[c,sib]:[c];
   SUBJ.forEach(x=>{const v=$("#st_"+x[0]).value.trim();T2.forEach(k=>{if(v)S.subjT[x[0]+"|"+k]=v;else delete S.subjT[x[0]+"|"+k]})});LOG("Set subject teachers: "+T2.join(" + "));save();cm();R();T("Subject teachers saved")}
-const APP_VER=57;
+const APP_VER=59;
 const UPDI='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.5-4.2M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.5 4.2M20 20v-4h-4"/></svg>';
 function updM(h){M(`<div class="ov" onclick="if(event.target===this)cm()"><div class="sheet"><h3>App update</h3>${h}<div class="m" style="margin-top:10px">Version ${APP_VER}. Your students, fees and marks stay on this device.</div></div></div>`)}
 async function appCheck(){
@@ -2701,7 +2703,8 @@ async function syncNow(o){o=o||{};
   finally{syBusy=0;if(CLASH.length){clashDrain();try{R()}catch(e){}}if(syAgain){syAgain=0;setTimeout(()=>syncNow({}),600)}}}
 function syAdminHere(){try{const u=ui.sess&&!ui.kmOwner&&U(ui.sess);return !!u&&u.role==="admin"&&!u.suspended}catch(e){return false}}
 function syncSoon(){if(!syCfg())return;clearTimeout(syTimer);syTimer=setTimeout(()=>syncNow({}),2000)}
-setInterval(()=>{if(document.visibilityState==="visible")syncNow({})},20000);
+setInterval(()=>{if(document.visibilityState==="visible")syncNow({})},30000);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")syncNow({})});;
 let _act=Date.now();["click","keydown","touchstart","scroll"].forEach(ev=>document.addEventListener(ev,()=>{_act=Date.now()},{passive:true,capture:true}));
 setInterval(()=>{const u=ui.sess&&!ui.kmOwner&&U(ui.sess);if(u&&u.role==="admin"&&Date.now()-_act>15*60000){logout();T("Signed out after 15 minutes of no activity")}},30000);
 window.addEventListener("online",()=>syncNow({}));window.addEventListener("offline",()=>syPill("off"));

@@ -21,7 +21,7 @@ function card(i){const f=$("rc");if(!f||!RES[i])return;
   const z=Math.min(1,f.clientWidth/760);
   f.onload=()=>{const fit=()=>{try{f.style.height=Math.ceil(f.contentDocument.getElementById("pa").getBoundingClientRect().height)+4+"px"}catch(x){}};fit();setTimeout(fit,600)};
   f.srcdoc='<meta charset="utf-8"><title>Report card</title>'+CSS+'<style>html,body{background:#fff!important;margin:0!important;padding:0!important;min-height:0!important;overflow:hidden}#pa{display:block!important}@media screen{#pa{width:760px;zoom:'+z+'}}</style><body class="prc"><div id="pa">'+RES[i].h+'</div>'}
-function download(){const w=$("rc").contentWindow;w.focus();w.print()}
+function download(){if(window.EduDevice){try{return EduDevice.print(D?D.name+" report card":"Report card")}catch(e){}}const w=$("rc").contentWindow;w.focus();w.print()}
 async function show(){const key=location.hash.slice(1);
   if(!/^[A-Za-z0-9]{24}$/.test(key))return location.replace("app.html");
   let d;try{const r=await fetch(DB+key+".json",{cache:"no-store"});if(!r.ok)throw 0;d=await r.json()}catch(x){return say("Could not load. Check your internet and try again.")}
