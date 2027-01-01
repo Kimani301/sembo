@@ -73,3 +73,9 @@ body .fsum+.card.shut{display:none}
 .si.upd::after{content:"New";margin-left:auto;background:#C69A55;color:#2b0a10;border-radius:9px;padding:1px 8px;font-size:11px;font-weight:700}
 body:has(.side .si.upd) .hd [aria-label="Menu"]{box-shadow:inset 0 0 0 2px #F4C95D}
 body:has(.side.open) #syncpill,body:has(.side.open) #aoL{display:none!important}
+
+body #app .fcl{padding:4px 14px}
+.fcr{display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;padding:10px 0;cursor:pointer;align-items:center;border-top:1px solid #F1DDE0}
+.fcr:first-child{border-top:0}.fcr span{font-size:12px;color:#746B6A;text-align:right}.fcr .bar{grid-column:1/-1;height:5px;margin:0}
+.fdl{margin-bottom:12px}.fdl>summary{cursor:pointer;font-weight:700;color:#7E0F22;padding:10px 0}
+body #app .card:has(.bar)>.st{display:grid;grid-template-columns:2fr 1fr 1fr 1fr}body #app .card:has(.bar)>.st>div{min-width:0;padding-left:4px;padding-right:4px;white-space:nowrap}
