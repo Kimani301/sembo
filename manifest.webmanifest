@@ -2,7 +2,7 @@
   "id": "edupulse-school-app",
   "name": "Edupulse",
   "short_name": "Edupulse",
-  "description": "Edupulse school management: fees, marks, attendance, timetables, parent portal and SMS.",
+  "description": "Edupulse school management: fees, marks, attendance, timetables, and parent portal.",
   "start_url": "./app.html",
   "scope": "./",
   "display": "standalone",
